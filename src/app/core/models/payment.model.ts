@@ -25,13 +25,15 @@ export interface PaymentTransaction {
   reconciliationReference: string | null;
   mpesaReceiptNumber: string | null;
   failureReason: string | null;
+  providerMode?: string | null;
+  rawStatus?: string;
 }
 
 export interface PaymentInitiationRequest {
   orderId: string;
-  orderType: PaymentOrderType;
-  provider: 'MPESA';
-  phoneNumber: string;
+  orderType: 'CUSTOMER_ORDER';
+  provider: 'DARAJA' | 'PAYSTACK';
+  phoneNumber?: string;
 }
 
 export interface PaymentInitiationResult {
@@ -39,6 +41,9 @@ export interface PaymentInitiationResult {
   paymentReference: string | null;
   provider: string;
   customerMessage: string | null;
+  status?: string | null;
+  authorizationUrl?: string | null;
+  providerMode?: string | null;
 }
 
 export interface PaymentVerification {
@@ -62,6 +67,7 @@ export function normalizePaymentTransactionStatus(
       return 'SUCCEEDED';
     case 'PENDING':
     case 'INITIATED':
+    case 'INITIATING':
     case 'PROCESSING':
       return 'PENDING';
     case 'FAILED':
@@ -88,6 +94,7 @@ export function normalizePaymentStatus(status: string | null | undefined): Payme
       return 'PAID';
     case 'PENDING':
     case 'INITIATED':
+    case 'INITIATING':
     case 'PROCESSING':
       return 'PENDING';
     case 'FAILED':

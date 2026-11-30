@@ -33,7 +33,21 @@
       </section>
     } @empty { <p class="rounded border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">Your cart is empty. <a routerLink="/distributor/catalog" class="font-medium text-blue-700 underline">Browse the catalog</a> and add products to continue.</p> }
     @if (!activeWarehouses().length) { <p class="rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Create and activate a distributor warehouse before checking out.</p> }
-    @if (selectedCount()) { <div class="rounded-lg border border-slate-200 bg-white p-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-sm text-slate-600">{{ selectedCount() }} product lines · {{ selectedSupplierCount() }} suppliers</p><p class="mt-1 text-base font-semibold">Cart total: {{ cartTotal() | currency: 'KES' : 'symbol' : '1.2-2' }}</p></div><button type="button" (click)="createCheckout()" [disabled]="busy() || invalidCartRows().length > 0" class="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{{ busy() ? 'Creating checkout…' : 'Review server checkout' }}</button></div></div> }
+    @if (selectedCount()) { <div class="rounded-lg border border-slate-200 bg-white p-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-sm text-slate-600">{{ selectedCount() }} product lines · {{ selectedSupplierCount() }} suppliers</p><p class="mt-1 text-base font-semibold">Cart estimate: {{ cartTotal() | currency: 'KES' : 'symbol' : '1.2-2' }}</p><p class="mt-1 text-[10px] text-slate-500">Final prices and total are calculated by the server.</p></div><button type="button" (click)="createCheckout()" [disabled]="busy() || invalidCartRows().length > 0" class="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Review checkout</button></div></div> }
+    @if (reviewingCheckout()) {
+      <section role="dialog" aria-modal="true" aria-label="Review checkout" class="rounded-lg border border-blue-200 bg-white p-5 shadow-sm">
+        <h2 class="text-base font-semibold text-slate-900">Review purchase checkout</h2>
+        <p class="mt-1 text-xs text-slate-600">Confirm supplier orders and destination warehouses. The server will validate quantities and calculate the final total.</p>
+        @for (supplier of suppliers(); track supplier.id) {
+          <div class="mt-3 rounded bg-slate-50 p-3"><p class="text-sm font-semibold">{{ supplier.name }}</p><p class="mt-1 text-xs text-slate-600">Deliver to: {{ warehouseName(supplier.id) }}</p>@for (row of supplier.products; track row.line.productId) { <p class="mt-1 text-xs text-slate-700">{{ row.line.quantity }} × {{ row.line.name }}</p> }</div>
+        }
+        <p class="mt-3 text-xs text-slate-600">Estimated cart value: {{ cartTotal() | currency: 'KES' : 'symbol' : '1.2-2' }}. The server response will show the authoritative total.</p>
+        <div class="mt-4 flex justify-end gap-2"><button type="button" (click)="reviewingCheckout.set(false)" class="rounded border border-slate-300 px-3 py-2 text-xs">Back to cart</button><button type="button" (click)="submitCheckout()" [disabled]="busy()" class="rounded bg-blue-700 px-4 py-2 text-xs font-semibold text-white">{{ busy() ? 'Creating checkout…' : 'Confirm and create checkout' }}</button></div>
+      </section>
+    }
+    @if (historyLoaded()) {
+      <section class="overflow-hidden rounded-lg border border-slate-200 bg-white"><div class="border-b border-slate-200 px-4 py-3"><h2 class="text-sm font-semibold">Recent checkouts</h2></div><div class="divide-y divide-slate-100">@for (row of pastCheckouts(); track row.id) { <button type="button" (click)="openPastCheckout(row.id)" class="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50"><span><span class="block text-xs font-semibold">{{ row.checkoutReference }}</span><span class="mt-1 block text-[10px] text-slate-500">{{ row.status }} · {{ row.supplierOrders?.length ?? 0 }} supplier order(s)</span></span><span class="text-xs font-semibold">{{ row.totalAmount | currency: row.currency }}</span></button> } @empty { <p class="p-5 text-center text-xs text-slate-500">No checkouts yet. <a routerLink="/distributor/catalog" class="font-medium text-blue-700 underline">Browse procurement</a> to create your first one.</p> }</div></section>
+    }
   } @else {
       <section class="rounded-lg border border-blue-200 bg-blue-50 p-4">
       <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-xs font-medium uppercase tracking-wide text-blue-800">{{ checkout()!.demoLabel }}</p><h2 class="mt-1 text-lg font-semibold text-slate-900">Checkout {{ checkout()!.checkoutReference }}</h2><p class="mt-1 text-xs text-slate-600">{{ checkout()!.status }} · Buyer payment and supplier settlement are separate.</p></div><button type="button" (click)="refresh()" [disabled]="busy()" class="rounded border border-blue-200 bg-white px-3 py-2 text-xs text-blue-800">Refresh status</button></div>
@@ -45,34 +59,39 @@
     @if ((checkout()!.status === 'PAYMENT_PENDING' || checkout()!.status === 'PAYMENT_FAILED') && canStartPayment()) {
       <section class="rounded-lg border border-slate-200 bg-white p-4">
         <h3 class="text-sm font-semibold text-slate-900">Select payment method</h3>
+        @if (!enabledProviders.daraja && !enabledProviders.paystackCard && !enabledProviders.paystackMobileMoney && !checkout()!.demo) { <p class="mt-2 text-xs text-amber-800">No payment method is enabled for this workspace.</p> }
         <label class="mt-3 block max-w-md text-xs text-slate-600">Payment method
           <select [value]="paymentMethod()" (change)="paymentMethod.set($any($event.target).value)" class="mt-1 h-10 w-full rounded border border-slate-200 bg-white px-3">
-            <option value="MPESA_SANDBOX">M-Pesa STK Push (Sandbox)</option>
-            <option value="DEMO">Demo Payment</option>
+            @if (enabledProviders.daraja) { <option value="MPESA">M-Pesa (Daraja)</option> }
+            @if (enabledProviders.paystackCard) { <option value="PAYSTACK_CARD">Card (Paystack)</option> }
+            @if (enabledProviders.paystackMobileMoney) { <option value="PAYSTACK_MOBILE_MONEY">Mobile money (Paystack)</option> }
+            @if (checkout()!.demo) { <option value="DEMO">Demo Payment</option> }
           </select>
         </label>
-        @if (paymentMethod() === 'MPESA_SANDBOX') {
+        @if (paymentMethod() === 'MPESA' || paymentMethod() === 'MPESA_SANDBOX') {
           <label class="mt-3 block max-w-md text-xs text-slate-600">Customer phone number
             <input type="tel" inputmode="tel" autocomplete="tel" placeholder="+254712345678" [value]="paymentPhone()" (input)="paymentPhone.set($any($event.target).value)" class="mt-1 h-10 w-full rounded border border-slate-200 px-3" />
           </label>
-          <p class="mt-2 text-xs text-slate-500">An STK prompt will be sent to this number. Sandbox transactions do not deduct real money.</p>
+          <p class="mt-2 text-xs text-slate-500">A Daraja STK prompt will be sent to this number.</p>
         } @else {
-          <p class="mt-3 rounded bg-amber-50 p-3 text-xs font-semibold text-amber-900">DEMO — NO MONEY TRANSFERRED</p>
-          <p class="mt-1 text-xs text-slate-500">The server calculates the checkout amount. Large demonstration totals are supported.</p>
+          @if (paymentMethod() === 'DEMO') { <p class="mt-3 rounded bg-amber-50 p-3 text-xs font-semibold text-amber-900">DEMO — NO MONEY TRANSFERRED</p><p class="mt-1 text-xs text-slate-500">The server calculates the checkout amount. Large demonstration totals are supported.</p> }
+          @else { <p class="mt-3 text-xs text-slate-600">Paystack hosts the card form. Card numbers and security codes are entered on Paystack, not stored in LogiFlow.</p> }
         }
         @if (checkout()!.payment?.status && isRetryablePayment(checkout()!.payment!.status)) {
           <p class="mt-3 text-xs text-red-700">Previous attempt: {{ paymentStatusLabel() }}. You can start a new attempt.</p>
         }
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" (click)="pay()" [disabled]="busy()" class="rounded bg-blue-700 px-4 py-2 text-xs font-medium text-white disabled:opacity-50">{{ busy() ? 'Initiating payment…' : isRetryablePayment(checkout()!.payment?.status) ? 'Retry payment' : paymentMethod() === 'MPESA_SANDBOX' ? 'Send M-Pesa STK Push' : 'Start Demo Payment' }}</button>
+          <button type="button" (click)="pay()" [disabled]="busy() || !paymentMethodEnabled()" class="rounded bg-blue-700 px-4 py-2 text-xs font-medium text-white disabled:opacity-50">{{ busy() ? 'Initiating payment…' : isRetryablePayment(checkout()!.payment?.status) ? 'Retry payment' : paymentMethod() === 'MPESA' || paymentMethod() === 'MPESA_SANDBOX' ? 'Send M-Pesa STK Push' : paymentMethod() === 'DEMO' ? 'Start Demo Payment' : 'Continue to Paystack' }}</button>
           <button type="button" (click)="cancel()" [disabled]="busy()" class="rounded border border-slate-300 px-4 py-2 text-xs">Cancel checkout</button>
         </div>
       </section>
     }
     @if (paymentWaiting()) {
       <section role="status" class="rounded-lg border border-blue-200 bg-blue-50 p-4">
-        <p class="text-sm font-semibold text-blue-900">Waiting for payment confirmation</p>
-        <p class="mt-1 text-xs text-blue-800">@if (isMpesaPayment()) { Complete the STK Push prompt on the customer's phone. The server will confirm the result. } @else { Demo payment is processing. The confirmed result will be read from the server. }</p>
+        <p class="text-sm font-semibold text-blue-900">Payment pending confirmation</p>
+        <p class="mt-1 text-xs text-blue-800">@if (authorizationUrl(); as url) { Open the secure Paystack checkout to continue. Returning here does not confirm payment; check status below. } @else if (isMpesaPayment()) { Complete the STK Push prompt on the customer's phone. The server will confirm the result. } @else { Payment is processing. The confirmed result will be read from the server. }</p>
+        @if (paymentModeLabel(); as mode) { <span class="mt-2 inline-flex rounded border border-blue-200 bg-white px-2 py-1 text-[10px] font-bold text-blue-800">PAYSTACK {{ mode }}</span> }
+        @if (authorizationUrl(); as url) { <a [href]="url" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex rounded bg-blue-700 px-3 py-2 text-xs font-semibold text-white">Open secure Paystack checkout</a> }
         @if (statusMessage()) { <p class="mt-2 text-xs text-blue-800">{{ statusMessage() }}</p> }
       </section>
     }
@@ -80,13 +99,14 @@
       <section class="rounded-lg border p-4" [class.border-emerald-200]="checkout()!.status === 'PAID' || checkout()!.payment?.status === 'SUCCESS'" [class.bg-emerald-50]="checkout()!.status === 'PAID' || checkout()!.payment?.status === 'SUCCESS'" [class.border-red-200]="checkout()!.payment?.status === 'FAILED' || checkout()!.payment?.status === 'TIMED_OUT'" [class.bg-red-50]="checkout()!.payment?.status === 'FAILED' || checkout()!.payment?.status === 'TIMED_OUT'">
         <p class="text-sm font-semibold">{{ paymentStatusLabel() }}</p>
         @if (checkout()!.payment?.method === 'DEMO') { <p class="mt-1 text-xs font-semibold">DEMO — NO MONEY TRANSFERRED</p> }
-        @if (isMpesaPayment()) { <p class="mt-1 text-xs">M-Pesa STK Push (Sandbox) — no real money is deducted.</p> }
+        @if (isMpesaPayment()) { <p class="mt-1 text-xs">M-Pesa STK Push (Daraja).</p> }
+        @if (paymentModeLabel(); as mode) { <p class="mt-1 text-xs font-semibold">PAYSTACK {{ mode }} mode</p> }
         @if (paymentReference(); as reference) { <p class="mt-2 text-xs">Payment reference: <span class="font-mono font-medium">{{ reference }}</span></p> } @else if (checkout()!.payment?.id && checkout()!.payment?.method === 'DEMO') { <p class="mt-2 text-xs">DEMO payment reference: <span class="font-mono font-medium">{{ checkout()!.payment!.id }}</span></p> } @else if (checkout()!.payment?.id) { <p class="mt-2 text-xs">Payment attempt ID: <span class="font-mono">{{ checkout()!.payment!.id }}</span></p> }
         @if (statusMessage(); as message) { <p class="mt-2 text-xs" [class.text-red-800]="checkout()!.payment?.status === 'FAILED'" [class.text-blue-800]="checkout()!.payment?.status !== 'FAILED'">{{ message }}</p> }
       </section>
     }
-    @if (checkout()!.allocations.length) {
-      <section class="rounded-lg border border-slate-200 bg-white p-4"><h3 class="text-sm font-semibold">Supplier allocations · accounting demonstration</h3><p class="mt-1 text-xs text-slate-500">Allocations are not payouts. Supplier settlement remains independently pending.</p>@for (allocation of checkout()!.allocations; track allocation.purchaseOrderId) { <p class="mt-2 text-xs text-slate-700">{{ allocation.supplierOrganizationName }} · {{ allocation.supplierAmount | currency: allocation.currency }} · Settlement {{ allocation.settlementStatus }}</p> }</section>
+    @if (checkout()!.allocations?.length) {
+      <section class="rounded-lg border border-slate-200 bg-white p-4"><h3 class="text-sm font-semibold">Supplier allocations</h3><p class="mt-1 text-xs text-slate-500">Supplier payable amounts are accounting allocations. They do not mean that a payout has been sent.</p>@for (allocation of checkout()!.allocations; track allocation.purchaseOrderId) { <div class="mt-3 rounded bg-slate-50 p-3 text-xs text-slate-700"><p class="font-medium">{{ allocation.supplierOrganizationName }} · {{ allocation.settlementStatus || 'Settlement status unavailable' }}</p><p class="mt-1">Gross {{ allocation.grossAmount | currency: allocation.currency }} · Provider fee {{ allocation.providerFee | currency: allocation.currency }} · LogiFlow commission {{ allocation.commission | currency: allocation.currency }}</p><p class="mt-1 font-semibold">Supplier payable {{ allocation.supplierAmount | currency: allocation.currency }}</p>@if (allocation.settlementNote) { <p class="mt-1 text-slate-500">{{ allocation.settlementNote }}</p> }</div> }</section>
     }
     @if (checkout()!.status === 'PAID') { <a routerLink="/distributor/warehouses/operations" queryParamsHandling="preserve" class="inline-flex rounded border border-blue-200 bg-white px-3 py-2 text-xs font-medium text-blue-700">Open supplier shipment tracking and receipt</a> }
   }

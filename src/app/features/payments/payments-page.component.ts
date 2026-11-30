@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
-import { PaymentOrderType, PaymentTransactionStatus } from '../../core/models/payment.model';
+import { PaymentOrderType, PaymentTransaction, PaymentTransactionStatus } from '../../core/models/payment.model';
 import { LoadingSkeletonComponent } from '../../shared/loading/loading-skeleton.component';
 import { PaymentService } from './payment.service';
 
@@ -25,7 +25,6 @@ export class PaymentsPageComponent {
     { value: 'FAILED', label: 'Failed' },
     { value: 'EXPIRED', label: 'Expired' },
     { value: 'REVERSED', label: 'Reversed' },
-    { value: 'REFUNDED', label: 'Refunded' },
     { value: 'UNKNOWN', label: 'Unknown' },
   ];
   protected readonly filteredTransactions = computed(() =>
@@ -72,5 +71,20 @@ export class PaymentsPageComponent {
       case 'UNKNOWN':
         return 'border-slate-200 bg-slate-50 text-slate-600';
     }
+  }
+
+  protected statusLabel(status: PaymentTransactionStatus, rawStatus?: string): string {
+    return status === 'UNKNOWN' ? `Needs review${rawStatus ? ` (${rawStatus})` : ''}` : status;
+  }
+  protected recordStatusLabel(payment: PaymentTransaction): string {
+    const raw = payment.rawStatus?.toUpperCase();
+    if (payment.orderType === 'PURCHASE_ORDER') {
+      if (raw === 'SETTLED') return 'Settlement settled';
+      return raw === 'PENDING' || raw === 'FAILED' || raw === 'REVERSED'
+        ? `Settlement ${raw.toLowerCase()}`
+        : `Needs review${raw ? ` (${raw})` : ''}`;
+    }
+    if (raw === 'CONFIRMED' || raw === 'RECONCILED') return raw === 'CONFIRMED' ? 'Confirmed' : 'Reconciled';
+    return this.statusLabel(payment.status, payment.rawStatus);
   }
 }

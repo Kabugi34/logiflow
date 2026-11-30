@@ -1,16 +1,16 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TimeoutError } from 'rxjs';
 import {
   normalizePaymentStatus,
   normalizePaymentTransactionStatus,
-  PaymentOrderType,
   PaymentStatus,
   PaymentTransactionStatus,
 } from '../../core/models/payment.model';
 import { trimmedRequired } from '../../core/forms/form-validators';
 import { PaymentService } from './payment.service';
+import { enabledPaymentProviders } from '../../core/payments/payment-provider.config';
 
 @Component({
   selector: 'app-payment-initiation',
@@ -20,7 +20,7 @@ import { PaymentService } from './payment.service';
     <section class="rounded-lg border border-slate-200 bg-white p-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 class="text-sm font-semibold text-slate-900">M-Pesa payment</h2>
+          <h2 class="text-sm font-semibold text-slate-900">Customer order payment</h2>
           <p class="mt-1 text-xs text-slate-500">
             Payment is complete only after the backend verifies the provider callback.
           </p>
@@ -63,6 +63,13 @@ import { PaymentService } from './payment.service';
           {{ message() }}
         </p>
       }
+      @if (providerMode()) {
+        <p class="mt-2 inline-flex rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">{{ providerMode() }} PROVIDER MODE</p>
+      }
+      @if (authorizationUrl()) {
+        <a [href]="authorizationUrl()" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex rounded bg-blue-700 px-3 py-2 text-xs font-semibold text-white">Open secure Paystack checkout</a>
+        <p class="mt-2 text-[10px] text-slate-500">Returning from checkout does not confirm payment. Check the status here.</p>
+      }
       @if (error()) {
         <p role="alert" class="mt-3 rounded bg-red-50 px-3 py-2 text-xs text-red-700">
           {{ error() }}
@@ -70,6 +77,7 @@ import { PaymentService } from './payment.service';
       }
 
       @if (status() !== 'SUCCEEDED') {
+        @if (!enabledProviders.daraja && !enabledProviders.paystackCard) { <p class="mt-3 text-xs text-amber-800">No customer payment provider is enabled for this workspace.</p> }
         @if (status() === 'PENDING' || status() === 'UNKNOWN' || verificationRequired()) {
           <button
             type="button"
@@ -84,6 +92,14 @@ import { PaymentService } from './payment.service';
         @if (canInitiate()) {
           <form [formGroup]="form" (ngSubmit)="submit()" class="mt-4 flex flex-wrap gap-2">
             <label class="min-w-52 flex-1">
+              <span class="mb-1 block text-[10px] font-medium text-slate-600">Payment provider</span>
+              <select [value]="provider()" (change)="setProvider($any($event.target).value)" class="h-9 w-full rounded border border-slate-300 bg-white px-3 text-xs">
+                @if (enabledProviders.daraja) { <option value="DARAJA">M-Pesa (Daraja)</option> }
+                @if (enabledProviders.paystackCard) { <option value="PAYSTACK">Card (Paystack)</option> }
+              </select>
+            </label>
+            @if (provider() === 'DARAJA') {
+            <label class="min-w-52 flex-1">
               <span class="mb-1 block text-[10px] font-medium text-slate-600"
                 >Customer or payer phone</span
               >
@@ -95,6 +111,7 @@ import { PaymentService } from './payment.service';
                 class="h-9 w-full rounded border border-slate-300 px-3 text-xs"
               />
             </label>
+            }
             <button
               type="submit"
               [disabled]="busy()"
@@ -103,13 +120,13 @@ import { PaymentService } from './payment.service';
               {{
                 busy()
                   ? 'Sending…'
-                  : status() === 'FAILED' || status() === 'EXPIRED'
+                  : provider() === 'PAYSTACK' ? 'Continue to Paystack' : status() === 'FAILED' || status() === 'EXPIRED'
                     ? 'Retry M-Pesa prompt'
                     : 'Send M-Pesa prompt'
               }}
             </button>
           </form>
-          @if (form.controls.phoneNumber.touched && form.controls.phoneNumber.invalid) {
+          @if (provider() === 'DARAJA' && form.controls.phoneNumber.touched && form.controls.phoneNumber.invalid) {
             <p class="mt-1 text-[10px] text-red-700">
               Enter a phone number with 9–15 digits, optionally prefixed with +.
             </p>
@@ -132,8 +149,9 @@ import { PaymentService } from './payment.service';
   `,
 })
 export class PaymentInitiationComponent {
+  protected readonly enabledProviders = enabledPaymentProviders();
   readonly orderId = input.required<string>();
-  readonly orderType = input.required<PaymentOrderType>();
+  readonly orderType = input.required<'CUSTOMER_ORDER'>();
   readonly initialStatus = input.required<PaymentStatus>();
   readonly amount = input<number | null>(null);
   readonly currency = input('KES');
@@ -148,10 +166,16 @@ export class PaymentInitiationComponent {
   protected readonly verificationRequired = signal(false);
   protected readonly message = signal('');
   protected readonly error = signal('');
+  protected readonly provider = signal<'DARAJA' | 'PAYSTACK'>(this.enabledProviders.daraja ? 'DARAJA' : 'PAYSTACK');
+  protected readonly providerMode = signal('');
+  protected readonly authorizationUrl = signal('');
+  private paystackReturnCheckPending = false;
   protected readonly paymentReference = signal('');
   protected readonly mpesaReceiptNumber = signal('');
   protected readonly canInitiate = computed(() => {
     if (!this.canInitiatePayment() || this.busy() || this.verificationRequired()) return false;
+    if (this.provider() === 'DARAJA' && !this.enabledProviders.daraja) return false;
+    if (this.provider() === 'PAYSTACK' && !this.enabledProviders.paystackCard) return false;
     if (this.status() === 'FAILED' || this.status() === 'EXPIRED') return true;
     return (
       (this.status() === 'PENDING' || this.status() === 'UNKNOWN') && this.paymentExists() === false
@@ -160,7 +184,7 @@ export class PaymentInitiationComponent {
   protected readonly form = this.fb.nonNullable.group({
     phoneNumber: [
       '',
-      [trimmedRequired, Validators.pattern(/^\+?[0-9]{9,15}$/), Validators.maxLength(16)],
+      [Validators.pattern(/^\+?[0-9]{9,15}$/), Validators.maxLength(16)],
     ],
   });
 
@@ -170,9 +194,23 @@ export class PaymentInitiationComponent {
     });
   }
 
+  protected setProvider(value: string): void {
+    this.provider.set(value === 'PAYSTACK' && this.enabledProviders.paystackCard ? 'PAYSTACK' : 'DARAJA');
+    this.authorizationUrl.set('');
+    const control = this.form.controls.phoneNumber;
+    control.setValidators(this.provider() === 'DARAJA'
+      ? [trimmedRequired, Validators.pattern(/^\+?[0-9]{9,15}$/), Validators.maxLength(16)]
+      : [Validators.pattern(/^\+?[0-9]{9,15}$/), Validators.maxLength(16)]);
+    control.updateValueAndValidity();
+  }
+
   protected submit(): void {
     if (!this.canInitiate()) return;
-    if (this.form.invalid) {
+    if (this.provider() === 'DARAJA' && !this.enabledProviders.daraja || this.provider() === 'PAYSTACK' && !this.enabledProviders.paystackCard) {
+      this.error.set('No payment provider is enabled for this workspace.');
+      return;
+    }
+    if (this.provider() === 'DARAJA' && this.form.controls.phoneNumber.invalid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -184,7 +222,7 @@ export class PaymentInitiationComponent {
       .initiate({
         orderId: this.orderId(),
         orderType: this.orderType(),
-        provider: 'MPESA',
+        provider: this.provider(),
         phoneNumber: this.form.getRawValue().phoneNumber,
       })
       .subscribe({
@@ -194,6 +232,9 @@ export class PaymentInitiationComponent {
           this.status.set('PENDING');
           this.verificationRequired.set(true);
           this.paymentReference.set(result.paymentReference ?? result.paymentId);
+          this.providerMode.set(result.providerMode?.toUpperCase() ?? '');
+          this.authorizationUrl.set(this.safeAuthorizationUrl(result.authorizationUrl));
+          this.paystackReturnCheckPending = !!this.authorizationUrl();
           this.message.set(
             result.customerMessage ??
               'Payment request submitted. Waiting for backend/provider reconciliation.',
@@ -248,5 +289,18 @@ export class PaymentInitiationComponent {
         );
       },
     });
+  }
+
+  @HostListener('window:focus')
+  protected onWindowFocus(): void {
+    if (this.paystackReturnCheckPending && !this.busy()) {
+      this.paystackReturnCheckPending = false;
+      this.verify();
+    }
+  }
+
+  private safeAuthorizationUrl(value: string | null | undefined): string {
+    if (!value) return '';
+    try { return new URL(value).protocol === 'https:' ? value : ''; } catch { return ''; }
   }
 }

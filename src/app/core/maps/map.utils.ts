@@ -2,7 +2,12 @@ import * as L from 'leaflet';
 
 declare global {
   interface Window {
-    __LOGIFLOW_CONFIG__?: { mapboxAccessToken?: string };
+    __LOGIFLOW_CONFIG__?: {
+      mapboxAccessToken?: string;
+      darajaPaymentsEnabled?: boolean;
+      paystackCardPaymentsEnabled?: boolean;
+      paystackMobileMoneyEnabled?: boolean;
+    };
   }
 }
 

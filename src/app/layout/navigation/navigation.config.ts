@@ -39,6 +39,7 @@ export const manufacturerNavigation: NavigationItem[] = [
     route: '/manufacturer/payments',
     icon: 'credit-card',
   },
+  { label: 'Payout destinations', route: '/manufacturer/finance/beneficiaries', icon: 'credit-card' },
   {
     label: 'Shipments',
     route: '/manufacturer/shipments',
@@ -125,6 +126,7 @@ export const distributorNavigation: NavigationItem[] = [
     route: '/distributor/payments',
     icon: 'credit-card',
   },
+  { label: 'Payout destinations', route: '/distributor/finance/beneficiaries', icon: 'credit-card' },
   {
     label: 'Logistics',
     route: '/distributor/logistics',

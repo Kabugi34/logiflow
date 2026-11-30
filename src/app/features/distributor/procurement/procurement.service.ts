@@ -3,7 +3,6 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { API_ENDPOINTS } from '../../../core/api/api-endpoints';
 import { normalizePaymentStatus } from '../../../core/models/payment.model';
-import { PaymentService } from '../../payments/payment.service';
 import { DistributorCatalogService } from '../catalog/catalog.service';
 import {
   DistributorPurchaseOrder,
@@ -71,7 +70,6 @@ interface ProcurementProduct {
 export class DistributorProcurementService {
   private readonly http = inject(HttpClient);
   private readonly catalog = inject(DistributorCatalogService);
-  private readonly payments = inject(PaymentService);
   private readonly productRecords = signal<ProcurementProduct[]>([]);
   private readonly orderRecords = signal<DistributorPurchaseOrder[]>([]);
   readonly loading = signal(false);
@@ -154,7 +152,6 @@ export class DistributorProcurementService {
         const page = Array.isArray(result) ? result : (result.content ?? []);
         const orders = page.map((po) => this.toPurchaseOrder(po));
         this.orderRecords.set(orders);
-        for (const order of orders) this.refreshPaymentStatus(order.id);
         this.loading.set(false);
       },
       error: () => {
@@ -173,7 +170,6 @@ export class DistributorProcurementService {
             ? rows.map((existing) => (existing.id === id ? order : existing))
             : [order, ...rows],
         );
-        this.refreshPaymentStatus(order.id);
       },
       error: (error) =>
         this.error.set(error?.error?.message ?? 'Purchase order details could not be loaded.'),
@@ -221,31 +217,6 @@ export class DistributorProcurementService {
       order.lines.reduce((sum, line) => sum + line.quantity * line.unitCost, 0) +
       order.logisticsCost
     );
-  }
-
-  initiatePayment(orderId: string, phoneNumber: string) {
-    return this.payments.initiate({
-      orderId,
-      orderType: 'PURCHASE_ORDER',
-      provider: 'MPESA',
-      phoneNumber,
-    });
-  }
-
-  recordPaymentStatus(orderId: string, status: string): void {
-    const paymentStatus = normalizePaymentStatus(status);
-    this.orderRecords.update((rows) =>
-      rows.map((order) => (order.id === orderId ? { ...order, paymentStatus } : order)),
-    );
-  }
-
-  private refreshPaymentStatus(orderId: string): void {
-    this.payments.verifyOrderPayment('PURCHASE_ORDER', orderId).subscribe({
-      next: (verification) => {
-        if (verification.paymentExists) this.recordPaymentStatus(orderId, verification.status);
-      },
-      error: () => undefined,
-    });
   }
 
   createDraft(manufacturerId: string, draftLines: DraftProcurementLine[]): Observable<string> {

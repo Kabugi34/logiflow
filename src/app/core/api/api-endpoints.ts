@@ -5,6 +5,15 @@ export const API_ENDPOINTS = {
   payments: {
     transactions: `${API_CONFIG.baseUrl}/payments`,
     initiate: `${API_CONFIG.baseUrl}/payments/initiate`,
+    byId: (id: string) => `${API_CONFIG.baseUrl}/payments/${encodeURIComponent(id)}`,
+    orderPayments: (id: string) => `${API_CONFIG.baseUrl}/orders/${encodeURIComponent(id)}/payments`,
+  },
+  finance: {
+    banks: `${API_CONFIG.baseUrl}/finance/beneficiaries/banks`,
+    mobileMoneyProviders: `${API_CONFIG.baseUrl}/finance/beneficiaries/mobile-money-providers`,
+    resolveBankAccount: `${API_CONFIG.baseUrl}/finance/beneficiaries/resolve-bank-account`,
+    beneficiaries: `${API_CONFIG.baseUrl}/finance/beneficiaries`,
+    ledgerBalance: `${API_CONFIG.baseUrl}/organization/ledger-balance`,
   },
   auth: {
     accessRequest: `${API_CONFIG.apiRoot}/access-requests`,

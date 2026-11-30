@@ -31,7 +31,7 @@ describe('CentralizedCheckoutService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.headers.get('Idempotency-Key')).toBe('stable-checkout-key');
     expect(req.request.body).toEqual(body);
-    req.flush({} as CheckoutResponse);
+    req.flush({ supplierOrders: [], allocations: [] } as unknown as CheckoutResponse);
   });
 
   it('creates a single-supplier checkout through the same centralized endpoint', () => {
@@ -39,15 +39,15 @@ describe('CentralizedCheckoutService', () => {
     service.create(body, 'single-supplier-key').subscribe();
     const req = http.expectOne(API_ENDPOINTS.distributor.checkouts);
     expect(req.request.body).toEqual(body);
-    req.flush({} as CheckoutResponse);
+    req.flush({ supplierOrders: [], allocations: [] } as unknown as CheckoutResponse);
   });
 
-  it('sends the exact M-Pesa sandbox method and phone number', () => {
+  it('sends the Daraja method, phone number, and same idempotency key in body and header', () => {
     service.initiatePayment('checkout-1', 'MPESA_SANDBOX', 'stable-mpesa-key', '+254712345678').subscribe();
     const req = http.expectOne(API_ENDPOINTS.distributor.checkoutPayment('checkout-1'));
     expect(req.request.method).toBe('POST');
     expect(req.request.headers.get('Idempotency-Key')).toBe('stable-mpesa-key');
-    expect(req.request.body).toEqual({ method: 'MPESA_SANDBOX', phoneNumber: '254712345678' });
+    expect(req.request.body).toEqual({ method: 'MPESA', phoneNumber: '254712345678', idempotencyKey: 'stable-mpesa-key' });
     req.flush({ id: 'checkout-1', status: 'PAYMENT_PENDING', payment: { id: 'payment-1', method: 'MPESA_SANDBOX', status: 'PENDING', demo: true, demoLabel: 'Sandbox', paymentReference: 'MPESA-REF-1' } } as CheckoutResponse);
   });
 
@@ -59,11 +59,25 @@ describe('CentralizedCheckoutService', () => {
     const req = http.expectOne(API_ENDPOINTS.distributor.checkoutPayment('checkout-1'));
     expect(req.request.method).toBe('POST');
     expect(req.request.headers.get('Idempotency-Key')).toBe('stable-demo-key');
-    expect(req.request.body).toEqual({ method: 'DEMO' });
+    expect(req.request.body).toEqual({ method: 'DEMO', idempotencyKey: 'stable-demo-key' });
     req.flush({
       id: 'checkout-1', status: 'PAYMENT_PENDING', totalAmount: 9_999_999_999,
       payment: { id: 'payment-1', method: 'DEMO', status: 'SUCCESS', demo: true, demoLabel: 'DEMO — NO MONEY TRANSFERRED', paymentReference: 'DEMO-REF-1' },
+    } as unknown as CheckoutResponse);
+  });
+
+  it('starts hosted Paystack card checkout with the card channel and accepts the server URL and mode', () => {
+    let result: CheckoutResponse | undefined;
+    service.initiatePayment('checkout-card', 'PAYSTACK_CARD', 'stable-card-key').subscribe((value) => result = value);
+    const request = http.expectOne(API_ENDPOINTS.distributor.checkoutPayment('checkout-card'));
+    expect(request.request.body).toEqual({ method: 'PAYSTACK_CARD', channel: 'card', idempotencyKey: 'stable-card-key' });
+    expect(request.request.headers.get('Idempotency-Key')).toBe('stable-card-key');
+    request.flush({
+      id: 'checkout-card', status: 'PAYMENT_PENDING', totalAmount: 1500, currency: 'KES',
+      payment: { id: 'attempt-card', method: 'PAYSTACK_CARD', status: 'PENDING', demo: false, demoLabel: '', providerMode: 'TEST', authorizationUrl: 'https://checkout.paystack.com/abc', terminal: false, retryAllowed: false },
     } as CheckoutResponse);
+    expect(result?.payment?.providerMode).toBe('TEST');
+    expect(result?.payment?.authorizationUrl).toBe('https://checkout.paystack.com/abc');
   });
 
   it('reads backend-confirmed failed payment states without marking the checkout paid', () => {
@@ -72,7 +86,8 @@ describe('CentralizedCheckoutService', () => {
       expect(result.payment?.status).toBe('FAILED');
     });
     http.expectOne(API_ENDPOINTS.distributor.checkout('checkout-1')).flush({
-      id: 'checkout-1', status: 'PAYMENT_FAILED', payment: { id: 'payment-1', method: 'DEMO', status: 'FAILED', demo: true, demoLabel: 'DEMO', failureReason: 'Rejected' },
-    } as CheckoutResponse);
+      id: 'checkout-1', status: 'PAYMENT_FAILED', supplierOrders: [], allocations: [], payment: { id: 'payment-1', method: 'DEMO', status: 'FAILED', demo: true, demoLabel: 'DEMO', failureReason: 'Rejected' },
+    } as unknown as CheckoutResponse);
+    http.expectOne(API_ENDPOINTS.distributor.checkoutPaymentState('checkout-1')).flush({ id: 'payment-1', method: 'DEMO', status: 'FAILED', demo: true, demoLabel: 'DEMO', failureReason: 'Rejected' });
   });
 });
