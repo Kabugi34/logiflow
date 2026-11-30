@@ -108,14 +108,18 @@
               <h3 class="text-xs font-semibold text-slate-800">Step 1 · Pick the requested quantities</h3>
               @for (line of currentOrder.lines; track line.purchaseOrderItemId ?? line.sku) {
                 <div class="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 p-2">
-                  <span class="text-xs">{{ line.productName }} · {{ line.pickedQuantity }}/{{ line.requestedQuantity }} picked</span>
+                  <span class="text-xs">{{ line.productName }} · {{ line.pickedQuantity }}/{{ line.requestedQuantity }} picked @if (remainingToPick(line) > 0) { <span class="text-amber-700">({{ remainingToPick(line) }} remaining)</span> }</span>
                   @if (line.purchaseOrderItemId) {
                     <input type="number" [min]="line.pickedQuantity" [max]="line.requestedQuantity" step="1" [value]="pickedValue(line.purchaseOrderItemId, line.pickedQuantity)" (input)="setLineValue('picked', line.purchaseOrderItemId, $event)" aria-label="Cumulative picked quantity" class="h-8 w-24 rounded border px-2 text-xs" />
-                    <button type="button" (click)="savePick(line.purchaseOrderItemId, line.pickedQuantity)" [disabled]="operationBusy()" class="h-8 rounded border px-2 text-[10px]">Save picked quantity</button>
+                    <button type="button" (click)="savePick(line.purchaseOrderItemId, line.pickedQuantity)" [disabled]="operationBusy()" class="h-8 rounded border px-2 text-[10px]">Save cumulative picked total</button>
+                    @if (remainingToPick(line) > 0) { <span class="basis-full text-[10px] text-slate-500">Enter the total picked so far, not just the new amount. To complete this line, enter {{ line.requestedQuantity }}.</span> }
                   } @else { <span class="text-[10px] text-amber-700">Missing purchase-order line ID; contact support.</span> }
                 </div>
               }
             </div>
+          }
+          @if ((currentOrder.fulfilmentStatus === 'PICKING' || currentOrder.fulfilmentStatus === 'UNKNOWN') && currentOrder.lines.length > 0 && !allLinesPicked(currentOrder.lines)) {
+            <div class="mt-4 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><strong>Step 2 is waiting for picking to finish.</strong><p class="mt-1">Pick every requested unit on every line before packing. Enter each line’s cumulative picked total, save it, then packing will unlock.</p></div>
           }
           @if (canPack(currentOrder)) {
             <div class="mt-4 space-y-2 border-t border-slate-100 pt-3">
