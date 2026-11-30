@@ -8,6 +8,12 @@ export interface TripLocation {
   latitude: number;
   longitude: number;
 }
+export interface TripDraftLocation {
+  name: string;
+  address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}
 export interface ApiTripStop {
   id: string;
   sequence: number;
@@ -33,6 +39,8 @@ export interface DistributorTrip {
   }[];
   scheduledStartLabel: string | null;
   totalDistanceKm: number;
+  routeGeometry?: string | null;
+  estimatedDurationSeconds?: number | null;
   driverId?: string;
   riderId?: string;
   vehicleId?: string;
@@ -40,12 +48,12 @@ export interface DistributorTrip {
 }
 export interface TripDraft {
   tripType: 'RESTOCK' | 'DELIVERY';
-  origin: TripLocation;
+  origin: TripDraftLocation;
   scheduledStartLabel?: string;
   totalDistanceKm?: number;
   stops: {
     sequence: number;
-    location: TripLocation;
+    location: TripDraftLocation;
     etaLabel?: string;
     distanceFromPreviousKm?: number;
     orderId?: string;

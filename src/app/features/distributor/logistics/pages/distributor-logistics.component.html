@@ -370,6 +370,7 @@
           <div class="h-56 overflow-hidden rounded border border-slate-200">
             <app-logistics-route-map
               [route]="selectedTripRoute()"
+              [geometry]="trip.routeGeometry"
               [currentIndex]="selectedTripRoute().length ? selectedTripRoute().length - 1 : 0"
               routeLabel="Backend trip route"
             />
