@@ -1,9 +1,9 @@
 <section class="space-y-5">
   <header class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
     <div>
-      <h1 class="text-xl font-semibold text-slate-900">Payments</h1>
+      <h1 class="text-xl font-semibold text-slate-900">Payment history</h1>
       <p class="mt-1 text-sm text-slate-500">
-        Customer collections and supplier settlement records scoped to your organization.
+        Review recorded customer collections and supplier settlement activity. Start manufacturer purchases from the catalog cart checkout.
       </p>
     </div>
     <button
@@ -15,6 +15,13 @@
       {{ payments.loading() ? 'Refreshing…' : 'Refresh' }}
     </button>
   </header>
+
+  @if (!isManufacturer()) {
+    <aside class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50 p-4">
+      <p class="text-sm text-blue-900">To pay a manufacturer, add products to your purchase cart and complete payment at checkout.</p>
+      <a routerLink="/distributor/catalog" class="rounded bg-blue-700 px-3 py-2 text-xs font-semibold text-white">Browse manufacturer products</a>
+    </aside>
+  }
 
   @if (organizationType() !== 'MANUFACTURER' && organizationType() !== 'DISTRIBUTOR') {
     <p role="alert" class="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -45,7 +52,7 @@
           [class.text-blue-700]="orderType() === 'PURCHASE_ORDER'"
           (click)="selectOrderType('PURCHASE_ORDER')"
         >
-          Supplier payments
+          Wholesale settlements
         </button>
         <button
           type="button"
@@ -57,7 +64,7 @@
           [class.text-blue-700]="orderType() === 'CUSTOMER_ORDER'"
           (click)="selectOrderType('CUSTOMER_ORDER')"
         >
-          Customer payments
+          Customer collections
         </button>
       </div>
     } @else {

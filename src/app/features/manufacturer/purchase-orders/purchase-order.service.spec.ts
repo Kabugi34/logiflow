@@ -87,22 +87,9 @@ describe('ManufacturerPurchaseOrderService', () => {
     httpTesting
       .expectOne(`${API_ENDPOINTS.manufacturer.stockItems}?size=100`)
       .flush({ content: [] });
-    for (const row of orders as { id: string; status: string }[]) {
-      if (row.status !== 'APPROVED' && row.status !== 'ACCEPTED' && row.status !== 'FULFILLED') {
-        continue;
-      }
-      httpTesting
-        .expectOne(
-          (request) =>
-            request.url === API_ENDPOINTS.payments.transactions &&
-            request.params.get('orderType') === 'PURCHASE_ORDER' &&
-            request.params.get('orderId') === row.id,
-        )
-        .flush({ content: [] });
-    }
   }
 
-  it('maps credit terms, amounts and settlement payments', () => {
+  it('maps amounts and settlement payments embedded in the purchase-order response', () => {
     service.refresh();
     flushRefresh([
       {

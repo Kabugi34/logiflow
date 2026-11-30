@@ -132,7 +132,8 @@
       {{ errorMessage() }}
     </p>
   }
-  <p class="text-xs text-slate-600">Payment is pay now (M-Pesa or bank transfer).</p>
+  <p class="rounded border border-blue-100 bg-blue-50 p-3 text-xs text-blue-900">This legacy form creates a draft purchase order only. To buy and pay in one flow, browse manufacturer products, add them to your cart, and complete centralized checkout.</p>
+  <a routerLink="/distributor/catalog" class="inline-flex rounded bg-blue-700 px-3 py-2 text-xs font-semibold text-white">Browse products and pay at checkout</a>
   <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" [checked]="confirmed()" (change)="confirmed.set($any($event.target).checked)" class="mt-0.5 rounded border-slate-300" /><span>I reviewed the supplier, product, quantity, and backend-provided unit price and confirm this purchase order.</span></label>
   <div class="flex flex-wrap justify-end gap-2">
     <a

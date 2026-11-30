@@ -172,6 +172,12 @@ export class CentralizedCheckoutComponent {
       });
   }
 
+  protected startDemoPayment(): void {
+    if (!this.checkout()?.demo) return;
+    this.paymentMethod.set('DEMO');
+    this.pay();
+  }
+
   protected refresh(): void {
     const checkout = this.checkout(); if (!checkout) return;
     this.stopCurrentPolling();

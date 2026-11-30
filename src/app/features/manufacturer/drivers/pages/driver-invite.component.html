@@ -1,0 +1,36 @@
+<section class="mx-auto w-full max-w-4xl space-y-5 pb-8">
+  <nav aria-label="Breadcrumb" class="text-xs text-slate-500">
+    <a routerLink="/manufacturer/drivers" queryParamsHandling="preserve" class="hover:text-blue-700">Driver management</a>
+    <span aria-hidden="true" class="mx-2">/</span><span class="font-medium text-slate-800">Invite driver</span>
+  </nav>
+  <header class="border-b pb-4">
+    <h1 class="text-xl font-semibold">Driver onboarding</h1>
+    <p class="mt-1 text-sm text-slate-500">Enter the driver's details to approve their account and send sign-in instructions.</p>
+  </header>
+  @if (errorMessage()) { <p role="alert" class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ errorMessage() }}</p> }
+  <form [formGroup]="form" (ngSubmit)="save()" class="space-y-6 rounded-xl border bg-white p-4 shadow-sm sm:p-6">
+    <app-form-validation-summary [form]="form" />
+    <fieldset class="space-y-4">
+      <legend class="text-sm font-semibold text-slate-800">Personal information</legend>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="text-sm sm:col-span-2">Full name *<input formControlName="name" autocomplete="name" maxlength="80" placeholder="Enter full legal name" class="mt-1 w-full rounded border p-3 text-base" />@if (fieldError('name')) { <span role="alert" class="mt-1 block text-xs text-red-600">{{ fieldError('name') }}</span> }</label>
+        <label class="text-sm">Email address *<input formControlName="email" type="email" autocomplete="email" maxlength="120" placeholder="driver@example.com" class="mt-1 w-full rounded border p-3 text-base" />@if (fieldError('email')) { <span role="alert" class="mt-1 block text-xs text-red-600">{{ fieldError('email') }}</span> }</label>
+        <label class="text-sm">Phone number *<input formControlName="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+254712345678" maxlength="32" class="mt-1 w-full rounded border p-3 text-base" />@if (fieldError('phone')) { <span role="alert" class="mt-1 block text-xs text-red-600">{{ fieldError('phone') }}</span> }</label>
+        <label class="text-sm sm:col-span-2">National ID / identity reference *<input formControlName="nationalId" autocomplete="off" maxlength="32" placeholder="Enter identity reference" class="mt-1 w-full rounded border p-3 text-base" />@if (fieldError('nationalId')) { <span role="alert" class="mt-1 block text-xs text-red-600">{{ fieldError('nationalId') }}</span> }</label>
+      </div>
+    </fieldset>
+    <fieldset class="space-y-4">
+      <legend class="text-sm font-semibold text-slate-800">Driving credentials</legend>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="text-sm sm:col-span-2">Driving licence number *<input formControlName="license" maxlength="40" placeholder="Enter licence number" class="mt-1 w-full rounded border p-3 text-base" />@if (fieldError('license')) { <span role="alert" class="mt-1 block text-xs text-red-600">{{ fieldError('license') }}</span> }</label>
+        <label class="text-sm sm:col-span-2">Licence expiry date *<input type="date" formControlName="licenseExpiryDate" class="mt-1 w-full rounded border p-3 text-base" />@if (fieldError('licenseExpiryDate')) { <span role="alert" class="mt-1 block text-xs text-red-600">{{ fieldError('licenseExpiryDate') }}</span> }</label>
+        <label class="text-sm sm:col-span-2">Internal notes<textarea formControlName="notes" maxlength="1000" rows="4" placeholder="Optional notes for the reviewing administrator" class="mt-1 w-full rounded border p-3 text-base"></textarea>@if (fieldError('notes')) { <span role="alert" class="mt-1 block text-xs text-red-600">{{ fieldError('notes') }}</span> }</label>
+      </div>
+    </fieldset>
+    <p class="text-sm text-slate-500">Approving the driver sends a temporary password by email. Only a platform administrator can suspend or remove the account.</p>
+    <div class="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+      <a routerLink="/manufacturer/drivers" queryParamsHandling="preserve" class="rounded border px-4 py-3 text-center text-sm">Cancel</a>
+      <button [disabled]="saving()" class="rounded bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:opacity-50">{{ saving() ? 'Saving…' : 'Approve driver' }}</button>
+    </div>
+  </form>
+</section>

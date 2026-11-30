@@ -1,5 +1,6 @@
 import { FormValidationSummaryComponent } from '../../../../shared/forms/form-validation-summary.component';
 import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   FleetDriver,
@@ -24,6 +25,8 @@ type Action = 'APPROVE' | 'REJECT' | 'RESEND' | 'REVOKE' | 'SUSPEND' | 'REACTIVA
 export class DriverDirectoryComponent {
   private fleet = inject(ManufacturerFleetService);
   private fb = inject(FormBuilder);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
   protected drivers = this.fleet.drivers;
   protected assignedVehicle(driverId: string) {
     const driver = this.fleet.findDriver(driverId);
@@ -87,8 +90,7 @@ export class DriverDirectoryComponent {
     this.filter.set((e.target as HTMLSelectElement).value as DriverAccountStatus | 'ALL');
   }
   protected add() {
-    this.form.reset();
-    this.showForm.set(true);
+    void this.router.navigate(['/manufacturer/drivers/invite']);
   }
   protected save() {
     if (this.saving()) return;
@@ -146,5 +148,13 @@ export class DriverDirectoryComponent {
       SUSPEND: 'Suspend',
       REACTIVATE: 'Reactivate',
     }[s];
+  }
+
+  constructor() {
+    this.route.queryParamMap.subscribe(params => {
+      if (params.get('invited') === '1') {
+        this.notice.set('Driver approved. A temporary password was emailed so they can sign in.');
+      }
+    });
   }
 }
