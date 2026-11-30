@@ -35,11 +35,11 @@ export const manufacturerNavigation: NavigationItem[] = [
     icon: 'file-text',
   },
   {
-    label: 'Payments',
+    label: 'Payment history',
     route: '/manufacturer/payments',
     icon: 'credit-card',
   },
-  { label: 'Payout destinations', route: '/manufacturer/finance/beneficiaries', icon: 'credit-card' },
+  { label: 'Supplier payout accounts', route: '/manufacturer/finance/beneficiaries', icon: 'credit-card' },
   {
     label: 'Shipments',
     route: '/manufacturer/shipments',
@@ -122,11 +122,11 @@ export const distributorNavigation: NavigationItem[] = [
     icon: 'file-text',
   },
   {
-    label: 'Payments',
+    label: 'Payment history',
     route: '/distributor/payments',
     icon: 'credit-card',
   },
-  { label: 'Payout destinations', route: '/distributor/finance/beneficiaries', icon: 'credit-card' },
+  { label: 'Supplier payout accounts', route: '/distributor/finance/beneficiaries', icon: 'credit-card' },
   {
     label: 'Logistics',
     route: '/distributor/logistics',

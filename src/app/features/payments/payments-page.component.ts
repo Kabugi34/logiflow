@@ -2,13 +2,14 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 import { PaymentOrderType, PaymentTransaction, PaymentTransactionStatus } from '../../core/models/payment.model';
+import { RouterLink } from '@angular/router';
 import { LoadingSkeletonComponent } from '../../shared/loading/loading-skeleton.component';
 import { PaymentService } from './payment.service';
 
 @Component({
   selector: 'app-payments-page',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, LoadingSkeletonComponent],
+  imports: [CurrencyPipe, DatePipe, LoadingSkeletonComponent, RouterLink],
   templateUrl: './payments-page.component.html',
 })
 export class PaymentsPageComponent {
