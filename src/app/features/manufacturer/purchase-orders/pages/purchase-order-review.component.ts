@@ -141,8 +141,11 @@ export class PurchaseOrderReviewComponent {
   protected packedValue(id: string, current: number): number { return Object.hasOwn(this.packedValues(), id) ? this.packedValues()[id] : current; }
   protected allLinesPicked(lines: PurchaseOrderLine[]): boolean { return !!lines.length && lines.every(line => line.pickedQuantity >= line.requestedQuantity); }
   protected canPack(order: { fulfilmentStatus: string; lines: PurchaseOrderLine[] }): boolean {
-    return order.fulfilmentStatus === 'PICKING'
-      || (order.fulfilmentStatus === 'UNKNOWN' && this.allLinesPicked(order.lines));
+    return this.allLinesPicked(order.lines)
+      && (order.fulfilmentStatus === 'PICKING' || order.fulfilmentStatus === 'UNKNOWN');
+  }
+  protected remainingToPick(line: PurchaseOrderLine): number {
+    return Math.max(0, line.requestedQuantity - line.pickedQuantity);
   }
   protected refreshOrder(): void { this.orderService.refresh(); }
 

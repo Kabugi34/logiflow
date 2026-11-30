@@ -1,6 +1,6 @@
 import { ShipmentRoutePoint } from '../shipments/shipment.models';
 
-export type LogisticsTripStatus = 'IN_TRANSIT' | 'DELIVERED' | 'DELAYED';
+export type LogisticsTripStatus = 'SCHEDULED' | 'ONGOING' | 'IN_TRANSIT' | 'DELIVERED' | 'COMPLETED' | 'DELAYED' | 'CANCELLED' | 'UNKNOWN';
 
 export interface LogisticsTrip {
   id: string;
@@ -12,4 +12,8 @@ export interface LogisticsTrip {
   status: LogisticsTripStatus;
   currentLocation: string;
   route: ShipmentRoutePoint[];
+  tripNumber: string;
+  driverId: string | null;
+  vehicleId: string | null;
+  type: string;
 }

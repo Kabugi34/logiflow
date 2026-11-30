@@ -11,9 +11,14 @@ export class TripStatusComponent {
 
   protected statusClass(): string {
     switch (this.status()) {
+      case 'SCHEDULED': return 'border-blue-200 bg-blue-50 text-blue-700';
+      case 'ONGOING':
       case 'IN_TRANSIT': return 'border-amber-200 bg-amber-50 text-amber-700';
+      case 'COMPLETED':
       case 'DELIVERED': return 'border-emerald-200 bg-emerald-50 text-emerald-700';
       case 'DELAYED': return 'border-red-200 bg-red-50 text-red-700';
+      case 'CANCELLED':
+      case 'UNKNOWN': return 'border-slate-200 bg-slate-50 text-slate-600';
     }
   }
 
