@@ -191,7 +191,7 @@ export class RequestAccessComponent {
 
     this.errorMessage.set(
       duplicate
-        ? 'An application with these details already exists. Check the email fields or contact LogiFlow support.'
+        ? 'An application with these details already exists. Check the email fields or contact MyDistro support.'
         : 'Unable to submit your request right now. Please check your details and try again.',
     );
   }

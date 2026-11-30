@@ -172,13 +172,13 @@ export class DriverDirectoryComponent {
           notes: value.notes,
         }).pipe(map((invitation) => invitation.id));
     request.pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: id => {
+      next: () => {
         if (!isEditing) {
           this.selectedId.set('');
           this.statusFilter.set('ALL');
           this.query.set('');
           this.notice.set(
-            `Invitation ${id} was created. Email delivery is not confirmed; check the refreshed driver list for status.`,
+            'Driver approved. A temporary password was emailed so they can sign in.',
           );
         } else {
           this.notice.set('Driver profile updated.');
@@ -186,8 +186,8 @@ export class DriverDirectoryComponent {
         this.dialogOpen.set(false);
       },
       error: error => this.formError.set(error?.status === 403
-        ? 'Your organization is not currently permitted to create driver invitations. No driver record was created; contact an administrator.'
-        : error?.error?.message ?? 'Could not confirm invitation creation. Check the refreshed driver list before trying again.'),
+        ? 'Your organization is not currently permitted to add drivers. No driver record was created; contact an administrator.'
+        : error?.error?.message ?? 'The driver could not be added. Check the list before trying again.'),
     });
   }
   protected ask(driver: DistributorDriver, action: DriverAction): void {

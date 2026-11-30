@@ -6,6 +6,7 @@ export type CustomerOrderStatus =
   | 'PENDING'
   | 'CONFIRMED'
   | 'PROCESSING'
+  | 'READY_TO_PACK'
   | 'AWAITING_DISPATCH'
   | 'DELIVERED'
   | 'PARTIALLY_DELIVERED'
@@ -67,6 +68,7 @@ export interface DistributorShipmentGroup {
   orders: CustomerOrder[];
   driverId?: string;
   vehicleId?: string;
+  vehicleRegistration?: string;
   totalValue: number;
   route: { latitude: number; longitude: number; label: string }[];
   currentRouteIndex: number;

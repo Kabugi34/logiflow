@@ -5,7 +5,9 @@ export const API_ENDPOINTS = {
   payments: {
     transactions: `${API_CONFIG.baseUrl}/payments`,
     initiate: `${API_CONFIG.baseUrl}/payments/initiate`,
+    ledgerBalance: `${API_CONFIG.baseUrl}/organization/ledger-balance`,
   },
+  organizationCustomers: `${API_CONFIG.baseUrl}/orders/customers`,
   auth: {
     accessRequest: `${API_CONFIG.apiRoot}/access-requests`,
     activate: `${API_CONFIG.apiRoot}/access-requests/activate`,
@@ -26,7 +28,7 @@ export const API_ENDPOINTS = {
     purchaseOrderFinancialStatus: (id: string) =>
       `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/financial-status`,
     drivers: `${API_CONFIG.baseUrl}/drivers`,
-    driverInvitations: `${API_CONFIG.baseUrl}/drivers/invitations`,
+    driverInvitations: `${API_CONFIG.baseUrl}/drivers`,
     driver: (id: string) => `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}`,
     driverInvitationResend: (id: string) =>
       `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}/invitation/resend`,
@@ -128,6 +130,8 @@ export const API_ENDPOINTS = {
       `${API_CONFIG.baseUrl}/payments/${encodeURIComponent(orderId)}/status`,
     stockItems: `${API_CONFIG.apiRoot}/stock/items`,
     stockItem: (id: string) => `${API_CONFIG.apiRoot}/stock/items/${encodeURIComponent(id)}`,
+    stockItemMovements: (id: string) =>
+      `${API_CONFIG.apiRoot}/stock/items/${encodeURIComponent(id)}/movements`,
     restockRequests: `${API_CONFIG.apiRoot}/stock/restock-request`,
     restockRequestStatus: (id: string) =>
       `${API_CONFIG.apiRoot}/stock/restock-request/${encodeURIComponent(id)}/status`,
@@ -136,7 +140,7 @@ export const API_ENDPOINTS = {
     warehouses: `${API_CONFIG.baseUrl}/warehouses`,
     warehouse: (id: string) => `${API_CONFIG.baseUrl}/warehouses/${encodeURIComponent(id)}`,
     drivers: `${API_CONFIG.baseUrl}/drivers`,
-    driverInvitations: `${API_CONFIG.baseUrl}/drivers/invitations`,
+    driverInvitations: `${API_CONFIG.baseUrl}/drivers`,
     driver: (id: string) => `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}`,
     driverInvitationResend: (id: string) =>
       `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}/invitation/resend`,

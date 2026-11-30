@@ -41,6 +41,7 @@ export class DistributorLogisticsComponent {
   );
   protected readonly createTripOpen = signal(false);
   protected readonly tripFormError = signal('');
+  protected readonly packReady = signal(false);
   protected readonly selectedRiderId = signal('');
   protected readonly selectedVehicleId = signal('');
   protected readonly assignmentMessage = signal('');
@@ -158,10 +159,61 @@ export class DistributorLogisticsComponent {
     this.tripService.loadTracking(id);
   }
 
+  protected readonly dispatchableOrders = computed(() =>
+    this.orderService.orders().filter((order) =>
+      ['CONFIRMED', 'PROCESSING', 'READY_TO_PACK', 'AWAITING_DISPATCH'].includes(order.status),
+    ),
+  );
+
+  protected useOrder(orderId: string): void {
+    const order = this.orderService.findById(orderId);
+    if (!order) {
+      this.tripForm.patchValue({ orderId: '' });
+      return;
+    }
+    this.packReady.set(order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT');
+    this.tripForm.patchValue({
+      type: 'DELIVERY',
+      orderId: order.id,
+      originName: this.tripForm.controls.originName.value.trim() || 'ngong 002',
+      originAddress: this.tripForm.controls.originAddress.value.trim() || 'P.O. Box 57511',
+      destinationName: order.orderNumber || 'Customer',
+      destinationAddress: order.destinationAddress || order.destinationName,
+    });
+  }
+
+  protected packSelectedOrder(): void {
+    if (this.pendingTripAction()) return;
+    const orderId = this.tripForm.controls.orderId.value;
+    if (!orderId) {
+      this.tripFormError.set('Choose the paid order before packing it.');
+      return;
+    }
+    this.tripFormError.set('');
+    this.pendingTripAction.set('pack');
+    this.orderService
+      .prepareForDriver(orderId)
+      .pipe(finalize(() => this.pendingTripAction.set('')))
+      .subscribe({
+        next: () => {
+          this.packReady.set(true);
+          this.tripFormError.set('');
+        },
+        error: (error) =>
+          this.tripFormError.set(
+            error?.error?.message ?? error?.message ?? 'The order could not be packed.',
+          ),
+      });
+  }
+
   protected createTrip(): void {
     if (this.pendingTripAction()) return;
     if (this.tripForm.invalid) {
       this.tripForm.markAllAsTouched();
+      return;
+    }
+    if (this.tripForm.controls.type.value === 'DELIVERY' && !this.tripForm.controls.orderId.value) {
+      this.tripFormError.set('Choose the paid customer order for this delivery.');
       return;
     }
     this.tripFormError.set('');
@@ -223,7 +275,7 @@ export class DistributorLogisticsComponent {
       .subscribe({
         next: () => {
           this.tripService.refresh();
-          this.assignmentMessage.set('Driver assignment updated.');
+          this.assignmentMessage.set('Driver and vehicle assignment updated.');
         },
         error: (error) =>
           this.assignmentMessage.set(
@@ -244,13 +296,20 @@ export class DistributorLogisticsComponent {
       trip.stops
         .map((stop) => stop.orderNumber)
         .filter((orderNumber): orderNumber is string => !!orderNumber)
-        .some(
-          (orderNumber) =>
-            this.orderService
-              .orders()
-              .find((order) => order.orderNumber === orderNumber || order.id === orderNumber)
-              ?.paymentStatus !== 'PAID',
-        )
+        .some((orderNumber) => {
+          const order = this.orderService
+            .orders()
+            .find((row) => row.orderNumber === orderNumber || row.id === orderNumber);
+          if (!order) return false;
+          if (
+            ['CONFIRMED', 'PROCESSING', 'READY_TO_PACK', 'AWAITING_DISPATCH', 'IN_TRANSIT'].includes(
+              order.status,
+            )
+          ) {
+            return false;
+          }
+          return order.paymentStatus !== 'PAID';
+        })
     ) {
       this.assignmentMessage.set(
         'Every customer order on a delivery trip must have backend-confirmed payment before dispatch.',

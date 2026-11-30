@@ -84,14 +84,14 @@ export class DriverDirectoryComponent {
     }
     this.saving.set(true);
     this.fleet.createDriverApi(this.form.getRawValue()).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: invitation => {
+      next: () => {
         this.selected.set('');
         this.showForm.set(false);
-        this.notice.set(`Invitation ${invitation.id} was created. Email delivery is not confirmed; check the refreshed driver list for status.`);
+        this.notice.set('Driver approved. A temporary password was emailed so they can sign in.');
       },
       error: error => this.notice.set(error?.status === 403
-        ? 'Your organization is not currently permitted to create driver invitations. No driver record was created; contact an administrator.'
-        : error?.error?.message ?? 'Could not confirm invitation creation. Check the refreshed driver list before trying again.')
+        ? 'Your organization is not currently permitted to add drivers. No driver record was created; contact an administrator.'
+        : error?.error?.message ?? 'The driver could not be added. Check the list before trying again.')
     });
   }
   protected ask(driver: FleetDriver, action: Action) {

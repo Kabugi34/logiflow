@@ -34,7 +34,9 @@ export interface DistributorTrip {
   scheduledStartLabel: string | null;
   totalDistanceKm: number;
   driverId?: string;
+  riderId?: string;
   vehicleId?: string;
+  vehicleRegistration?: string;
 }
 export interface TripDraft {
   tripType: 'RESTOCK' | 'DELIVERY';
@@ -87,7 +89,8 @@ export class DistributorTripService {
       )
       .subscribe({
         next: (result) => {
-          this.tripRecords.set(Array.isArray(result) ? result : (result.content ?? []));
+          const rows = Array.isArray(result) ? result : (result.content ?? []);
+          this.tripRecords.set(rows.map((trip) => this.withCrew(trip)));
           this.error.set('');
           this.loading.set(false);
         },
@@ -97,6 +100,13 @@ export class DistributorTripService {
         },
       });
   }
+  private withCrew(trip: DistributorTrip): DistributorTrip {
+    return {
+      ...trip,
+      driverId: trip.driverId ?? trip.riderId,
+    };
+  }
+
   findById(id: string): DistributorTrip | undefined {
     return this.tripRecords().find((trip) => trip.id === id);
   }
