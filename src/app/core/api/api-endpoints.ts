@@ -5,6 +5,7 @@ export const API_ENDPOINTS = {
   payments: {
     transactions: `${API_CONFIG.baseUrl}/payments`,
     initiate: `${API_CONFIG.baseUrl}/payments/initiate`,
+    ledgerBalance: `${API_CONFIG.baseUrl}/organization/ledger-balance`,
     byId: (id: string) => `${API_CONFIG.baseUrl}/payments/${encodeURIComponent(id)}`,
     orderPayments: (id: string) => `${API_CONFIG.baseUrl}/orders/${encodeURIComponent(id)}/payments`,
   },
@@ -71,6 +72,12 @@ export const API_ENDPOINTS = {
     warehouses: `${API_CONFIG.baseUrl}/warehouses`,
     warehouse: (id: string) => `${API_CONFIG.baseUrl}/warehouses/${encodeURIComponent(id)}`,
     purchaseOrders: `${API_CONFIG.baseUrl}/manufacturer/purchase-orders`,
+    purchaseOrderConfirmPayment: (id: string) =>
+      `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/settlement/confirm`,
+    purchaseOrderCancelOverdue: (id: string) =>
+      `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/cancel-overdue`,
+    purchaseOrderProof: (id: string, documentId: string) =>
+      `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/settlement/proofs/${encodeURIComponent(documentId)}`,
     purchaseOrderDecision: (id: string) =>
       `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/decision`,
     purchaseOrder: (id: string) => `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}`,
@@ -125,6 +132,8 @@ export const API_ENDPOINTS = {
       `${API_CONFIG.baseUrl}/payments/${encodeURIComponent(orderId)}/status`,
     stockItems: `${API_CONFIG.apiRoot}/stock/items`,
     stockItem: (id: string) => `${API_CONFIG.apiRoot}/stock/items/${encodeURIComponent(id)}`,
+    stockItemMovements: (id: string) =>
+      `${API_CONFIG.apiRoot}/stock/items/${encodeURIComponent(id)}/movements`,
     restockRequests: `${API_CONFIG.apiRoot}/stock/restock-request`,
     restockRequestStatus: (id: string) =>
       `${API_CONFIG.apiRoot}/stock/restock-request/${encodeURIComponent(id)}/status`,

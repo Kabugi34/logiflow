@@ -36,6 +36,7 @@
           <th class="p-3">Licence</th>
           <th class="p-3">Account status</th>
           <th class="p-3">Availability</th>
+          <th class="p-3">Assigned vehicle</th>
           <th class="p-3">Actions</th>
         </tr>
       </thead>
@@ -51,43 +52,29 @@
             <td class="p-3">{{ label(d.accountStatus) }}</td>
             <td class="p-3">{{ d.operationalStatus.replace('_', ' ') }}</td>
             <td class="p-3">
-              <div class="flex gap-1">
-                @if (d.accountStatus === 'PENDING_APPROVAL') {
-                  <button
-                    (click)="ask(d, 'APPROVE')"
-                    class="rounded bg-emerald-600 px-2 py-1 text-white"
-                  >
-                    Approve</button
-                  ><button (click)="ask(d, 'REJECT')" class="rounded border px-2 py-1">
-                    Reject
-                  </button>
-                }
-                @if (d.accountStatus === 'INVITED' || d.accountStatus === 'INVITATION_EXPIRED') {
-                  <button (click)="ask(d, 'RESEND')" class="rounded border px-2 py-1">Resend</button
-                  ><button (click)="ask(d, 'REVOKE')" class="rounded border px-2 py-1">
-                    Revoke
-                  </button>
-                }
-                @if (d.accountStatus === 'ACTIVE') {
-                  <button
-                    (click)="ask(d, 'SUSPEND')"
-                    [disabled]="!!d.currentTripId"
-                    class="rounded border px-2 py-1"
-                  >
-                    Suspend
-                  </button>
-                }
-                @if (d.accountStatus === 'SUSPENDED') {
-                  <button (click)="ask(d, 'REACTIVATE')" class="rounded border px-2 py-1">
-                    Reactivate
-                  </button>
-                }
-              </div>
+              @if (assignedVehicle(d.id); as vehicle) {
+                <span class="font-medium text-slate-800">{{ vehicle.plate }}</span>
+                <span class="block text-slate-500">{{ vehicle.type }}</span>
+              } @else {
+                <span class="text-slate-400">Not assigned</span>
+              }
+            </td>
+            <td class="p-3">
+              @if (d.accountStatus === 'ACTIVE') {
+                <select
+                  [value]="d.operationalStatus === 'AVAILABLE' ? 'AVAILABLE' : 'OFF_DUTY'"
+                  (change)="setAvailability(d, $event)"
+                  class="rounded border px-2 py-1"
+                >
+                  <option value="AVAILABLE">Available</option>
+                  <option value="OFF_DUTY">Off duty</option>
+                </select>
+              }
             </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="6" class="p-8 text-center text-slate-500">
+            <td colspan="7" class="p-8 text-center text-slate-500">
               No drivers yet. Add a driver to begin.
             </td>
           </tr>
@@ -148,7 +135,7 @@
         @if (fieldError('licenseExpiryDate')) { <p role="alert" class="text-xs text-red-600">{{ fieldError('licenseExpiryDate') }}</p> }
         @if (fieldError('notes')) { <p role="alert" class="text-xs text-red-600">{{ fieldError('notes') }}</p> }
         <p class="text-xs text-slate-500">
-          This creates an invitation request. The API response does not confirm email delivery.
+          Saving approves this driver and emails a temporary password. Only a platform administrator can suspend or remove the account.
         </p>
         <div class="flex justify-end gap-2">
           <button
@@ -157,7 +144,7 @@
             class="rounded border px-3 py-2 text-xs"
           >
             Cancel</button
-          ><button [disabled]="saving()" class="rounded bg-blue-600 px-3 py-2 text-xs text-white disabled:opacity-50">{{ saving() ? 'Saving…' : 'Request invitation' }}</button>
+          ><button [disabled]="saving()" class="rounded bg-blue-600 px-3 py-2 text-xs text-white disabled:opacity-50">{{ saving() ? 'Saving…' : 'Approve driver' }}</button>
         </div>
       </form>
     </div>

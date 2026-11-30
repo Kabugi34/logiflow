@@ -40,7 +40,7 @@ export class ReportsCenterComponent {
   protected exportCsv(): void {
     const snapshot = this.snapshot();
     const rows: string[][] = [
-      ['LogiFlow Operational Reports'],
+      ['MyDistro Operational Reports'],
       ['Start Date', this.startDate()],
       ['End Date', this.endDate()],
       ['Warehouse', this.selectedWarehouseId() === 'ALL' ? 'All warehouses' : this.reportService.warehouses.find(warehouse => warehouse.id === this.selectedWarehouseId())?.name ?? 'Selected warehouse'],

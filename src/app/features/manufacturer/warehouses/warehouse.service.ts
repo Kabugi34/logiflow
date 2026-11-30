@@ -1,6 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
+import { Observable, map, throwError } from 'rxjs';
 import { API_ENDPOINTS } from '../../../core/api/api-endpoints';
+import { MAPBOX_ACCESS_TOKEN } from '../../../core/maps/map.utils';
 import { ManufacturerWarehouse } from './warehouse.models';
 
 interface WarehouseDto {
@@ -10,6 +12,9 @@ interface WarehouseDto {
   latitude?: number | null; longitude?: number | null; locationDescription?: string | null;
 }
 interface Page<T> { content?: T[]; }
+interface MapboxGeocodingResponse {
+  features?: Array<{ geometry?: { coordinates?: [number, number] } }>;
+}
 
 export interface WarehouseCreateRequest {
   code: string; name: string; address: string; city: string; postalCode: string; siteManager: string;
@@ -43,6 +48,27 @@ export class ManufacturerWarehouseService {
 
   findById(id: string): ManufacturerWarehouse | undefined {
     return this.warehouseRecords().find(warehouse => warehouse.id === id);
+  }
+
+  geocodeAddress(address: string): Observable<{ latitude: number; longitude: number }> {
+    if (!MAPBOX_ACCESS_TOKEN) {
+      return throwError(() => new Error('Map address lookup is not configured. Add the Mapbox access token to the app configuration.'));
+    }
+    const params = new HttpParams()
+      .set('q', address)
+      .set('country', 'ke')
+      .set('limit', '1')
+      .set('autocomplete', 'false')
+      .set('access_token', MAPBOX_ACCESS_TOKEN);
+    return this.http.get<MapboxGeocodingResponse>('https://api.mapbox.com/search/geocode/v6/forward', { params }).pipe(
+      map(response => {
+        const coordinates = response.features?.[0]?.geometry?.coordinates;
+        if (!coordinates || !Number.isFinite(coordinates[0]) || !Number.isFinite(coordinates[1])) {
+          throw new Error('No map coordinates were found for the saved warehouse address. Check the street address and city.');
+        }
+        return { latitude: coordinates[1], longitude: coordinates[0] };
+      }),
+    );
   }
 
   createWarehouse(details: WarehouseCreateRequest) {

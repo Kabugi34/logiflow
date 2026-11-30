@@ -25,6 +25,11 @@ export class DriverDirectoryComponent {
   private fleet = inject(ManufacturerFleetService);
   private fb = inject(FormBuilder);
   protected drivers = this.fleet.drivers;
+  protected assignedVehicle(driverId: string) {
+    const driver = this.fleet.findDriver(driverId);
+    return (driver?.vehicleId ? this.fleet.findVehicle(driver.vehicleId) : undefined)
+      ?? this.fleet.getVehicleForDriver(driverId);
+  }
   protected search = signal('');
   protected filter = signal<DriverAccountStatus | 'ALL'>('ALL');
   protected notice = signal('');
@@ -66,6 +71,15 @@ export class DriverDirectoryComponent {
           )),
     ),
   );
+  protected setAvailability(driver: FleetDriver, event: Event): void {
+    const status = (event.target as HTMLSelectElement).value;
+    if (status !== 'AVAILABLE' && status !== 'OFF_DUTY') return;
+    this.fleet.setOperationalStatusApi(driver.id, status).subscribe({
+      next: () => this.notice.set(`${driver.name} is ${status === 'AVAILABLE' ? 'available for a shipment' : 'off duty'}.`),
+      error: error => this.notice.set(error?.error?.message ?? 'Availability could not be updated.'),
+    });
+  }
+
   protected updateSearch(e: Event) {
     this.search.set((e.target as HTMLInputElement).value);
   }
@@ -84,14 +98,14 @@ export class DriverDirectoryComponent {
     }
     this.saving.set(true);
     this.fleet.createDriverApi(this.form.getRawValue()).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: invitation => {
+      next: () => {
         this.selected.set('');
         this.showForm.set(false);
-        this.notice.set(`Invitation ${invitation.id} was created. Email delivery is not confirmed; check the refreshed driver list for status.`);
+        this.notice.set('Driver approved. A temporary password was emailed so they can sign in.');
       },
       error: error => this.notice.set(error?.status === 403
-        ? 'Your organization is not currently permitted to create driver invitations. No driver record was created; contact an administrator.'
-        : error?.error?.message ?? 'Could not confirm invitation creation. Check the refreshed driver list before trying again.')
+        ? 'Your organization is not currently permitted to add drivers. No driver record was created; contact an administrator.'
+        : error?.error?.message ?? 'The driver could not be added. Check the list before trying again.')
     });
   }
   protected ask(driver: FleetDriver, action: Action) {

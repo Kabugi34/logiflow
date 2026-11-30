@@ -81,6 +81,25 @@ export class PaymentService {
   readonly transactions = this.records.asReadonly();
   readonly loading = signal(false);
   readonly error = signal('');
+  readonly walletBalance = signal<number | null>(null);
+  readonly walletCurrency = signal('KES');
+
+  loadWallet(): void {
+    this.http
+      .get<{ payableBalance?: number | string; currency?: string }>(
+        API_ENDPOINTS.payments.ledgerBalance,
+      )
+      .subscribe({
+        next: (row) => {
+          const amount = typeof row.payableBalance === 'number'
+            ? row.payableBalance
+            : Number(row.payableBalance);
+          this.walletBalance.set(Number.isFinite(amount) ? amount : null);
+          if (row.currency?.trim()) this.walletCurrency.set(row.currency.trim());
+        },
+        error: () => this.walletBalance.set(null),
+      });
+  }
 
   refreshTransactions(
     orderType: PaymentOrderType,

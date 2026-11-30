@@ -29,6 +29,7 @@ export class OrderBadgeComponent {
       case 'REROUTED':
       case 'CONFIRMED':
       case 'PROCESSING':
+      case 'READY_TO_PACK':
       case 'AWAITING_DISPATCH':
       case 'UNASSIGNED':
         return 'border-amber-200 bg-amber-50 text-amber-700';

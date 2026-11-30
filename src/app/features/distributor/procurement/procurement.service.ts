@@ -3,6 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { API_ENDPOINTS } from '../../../core/api/api-endpoints';
 import { normalizePaymentStatus } from '../../../core/models/payment.model';
+import { PurchasePaymentTerms } from '../../../core/models/purchase-order-settlement.model';
 import { DistributorCatalogService } from '../catalog/catalog.service';
 import {
   DistributorPurchaseOrder,
@@ -219,7 +220,11 @@ export class DistributorProcurementService {
     );
   }
 
-  createDraft(manufacturerId: string, draftLines: DraftProcurementLine[]): Observable<string> {
+  createDraft(
+    manufacturerId: string,
+    draftLines: DraftProcurementLine[],
+    paymentTerms: PurchasePaymentTerms = 'PAY_NOW',
+  ): Observable<string> {
     const products = this.productRecords().filter(
       (product) => product.organizationId === manufacturerId,
     );
@@ -239,6 +244,7 @@ export class DistributorProcurementService {
       .post<ApiPo>(API_ENDPOINTS.distributor.purchaseOrders, {
         supplierOrganizationId: manufacturerId,
         items,
+        paymentTerms,
       })
       .pipe(
         map((result) => {

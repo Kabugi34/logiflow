@@ -8,6 +8,12 @@ export interface TripLocation {
   latitude: number;
   longitude: number;
 }
+export interface TripDraftLocation {
+  name: string;
+  address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}
 export interface ApiTripStop {
   id: string;
   sequence: number;
@@ -33,17 +39,21 @@ export interface DistributorTrip {
   }[];
   scheduledStartLabel: string | null;
   totalDistanceKm: number;
+  routeGeometry?: string | null;
+  estimatedDurationSeconds?: number | null;
   driverId?: string;
+  riderId?: string;
   vehicleId?: string;
+  vehicleRegistration?: string;
 }
 export interface TripDraft {
   tripType: 'RESTOCK' | 'DELIVERY';
-  origin: TripLocation;
+  origin: TripDraftLocation;
   scheduledStartLabel?: string;
   totalDistanceKm?: number;
   stops: {
     sequence: number;
-    location: TripLocation;
+    location: TripDraftLocation;
     etaLabel?: string;
     distanceFromPreviousKm?: number;
     orderId?: string;
@@ -87,7 +97,8 @@ export class DistributorTripService {
       )
       .subscribe({
         next: (result) => {
-          this.tripRecords.set(Array.isArray(result) ? result : (result.content ?? []));
+          const rows = Array.isArray(result) ? result : (result.content ?? []);
+          this.tripRecords.set(rows.map((trip) => this.withCrew(trip)));
           this.error.set('');
           this.loading.set(false);
         },
@@ -97,6 +108,13 @@ export class DistributorTripService {
         },
       });
   }
+  private withCrew(trip: DistributorTrip): DistributorTrip {
+    return {
+      ...trip,
+      driverId: trip.driverId ?? trip.riderId,
+    };
+  }
+
   findById(id: string): DistributorTrip | undefined {
     return this.tripRecords().find((trip) => trip.id === id);
   }

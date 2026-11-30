@@ -92,46 +92,6 @@
               <td class="px-3 py-3" (click)="$event.stopPropagation()">
                 <div class="flex flex-wrap gap-1">
                   <button (click)="edit(driver)" class="rounded border px-2 py-1">Edit</button>
-                  @if (driver.accountStatus === 'PENDING_APPROVAL') {
-                    <button
-                      (click)="ask(driver, 'APPROVE')"
-                      class="rounded bg-emerald-600 px-2 py-1 text-white"
-                    >
-                      Approve</button
-                    ><button
-                      (click)="ask(driver, 'REJECT')"
-                      class="rounded border border-red-200 px-2 py-1 text-red-700"
-                    >
-                      Reject
-                    </button>
-                  }
-                  @if (
-                    driver.accountStatus === 'INVITED' ||
-                    driver.accountStatus === 'INVITATION_EXPIRED'
-                  ) {
-                    <button (click)="ask(driver, 'RESEND')" class="rounded border px-2 py-1">
-                      Resend</button
-                    ><button
-                      (click)="ask(driver, 'REVOKE')"
-                      class="rounded border border-red-200 px-2 py-1 text-red-700"
-                    >
-                      Revoke
-                    </button>
-                  }
-                  @if (driver.accountStatus === 'ACTIVE') {
-                    <button
-                      (click)="ask(driver, 'SUSPEND')"
-                      [disabled]="driver.operationalStatus === 'ON_TRIP'"
-                      class="rounded border border-red-200 px-2 py-1 text-red-700 disabled:opacity-40"
-                    >
-                      Suspend
-                    </button>
-                  }
-                  @if (driver.accountStatus === 'SUSPENDED') {
-                    <button (click)="ask(driver, 'REACTIVATE')" class="rounded border px-2 py-1">
-                      Reactivate
-                    </button>
-                  }
                 </div>
               </td>
             </tr>
@@ -256,7 +216,7 @@
         @if (!editingId() && fieldError('notes')) { <p role="alert" class="text-xs text-red-600">{{ fieldError('notes') }}</p> }
         @if (!editingId()) {
           <p class="rounded bg-slate-50 p-2 text-xs text-slate-600">
-            This requests a driver invitation. The API response does not confirm email delivery.
+            Saving approves this driver and emails a temporary password. Only a platform administrator can suspend or remove the account.
           </p>
         }
         @if (formError()) {
@@ -266,7 +226,7 @@
           <button type="button" (click)="closeDialog()" class="rounded border px-3 py-2 text-xs">
             Cancel</button
           ><button [disabled]="saving()" class="rounded bg-blue-600 px-3 py-2 text-xs text-white disabled:opacity-50">
-            {{ editingId() ? 'Save changes' : 'Request invitation' }}
+            {{ editingId() ? 'Save changes' : 'Approve driver' }}
           </button>
         </div>
       </form>

@@ -41,6 +41,7 @@ export class DistributorLogisticsComponent {
   );
   protected readonly createTripOpen = signal(false);
   protected readonly tripFormError = signal('');
+  protected readonly packReady = signal(false);
   protected readonly selectedRiderId = signal('');
   protected readonly selectedVehicleId = signal('');
   protected readonly assignmentMessage = signal('');
@@ -49,12 +50,12 @@ export class DistributorLogisticsComponent {
     type: ['DELIVERY' as 'DELIVERY' | 'RESTOCK', Validators.required],
     originName: ['', [trimmedRequired, Validators.maxLength(100)]],
     originAddress: ['', [trimmedRequired, Validators.maxLength(200)]],
-    originLat: [-1.2864, [Validators.required, Validators.min(-90), Validators.max(90)]],
-    originLng: [36.8172, [Validators.required, Validators.min(-180), Validators.max(180)]],
+    originLat: [null as number | null, [Validators.min(-90), Validators.max(90)]],
+    originLng: [null as number | null, [Validators.min(-180), Validators.max(180)]],
     destinationName: ['', [trimmedRequired, Validators.maxLength(100)]],
     destinationAddress: ['', [trimmedRequired, Validators.maxLength(200)]],
-    destinationLat: [-1.2864, [Validators.required, Validators.min(-90), Validators.max(90)]],
-    destinationLng: [36.8172, [Validators.required, Validators.min(-180), Validators.max(180)]],
+    destinationLat: [null as number | null, [Validators.min(-90), Validators.max(90)]],
+    destinationLng: [null as number | null, [Validators.min(-180), Validators.max(180)]],
     scheduledStartLabel: ['', Validators.pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/)],
     contactName: ['', [personName, Validators.maxLength(80)]],
     contactPhone: ['', [internationalPhone, Validators.maxLength(32)]],
@@ -66,11 +67,13 @@ export class DistributorLogisticsComponent {
   protected readonly selectedTripRoute = computed(() => {
     const trip = this.selectedTrip();
     if (!trip) return [];
-    const route = [trip.origin, ...trip.stops.map((stop) => stop.location)].map((point) => ({
-      latitude: point.latitude,
-      longitude: point.longitude,
-      label: point.name,
-    }));
+    const route = [trip.origin, ...trip.stops.map((stop) => stop.location)]
+      .filter((point) => point.latitude != null && point.longitude != null)
+      .map((point) => ({
+        latitude: point.latitude as number,
+        longitude: point.longitude as number,
+        label: point.name,
+      }));
     const latest = this.selectedTripPings().at(-1);
     return latest
       ? [...route, { latitude: latest.lat, longitude: latest.lng, label: 'Live location' }]
@@ -158,10 +161,65 @@ export class DistributorLogisticsComponent {
     this.tripService.loadTracking(id);
   }
 
+  protected readonly dispatchableOrders = computed(() =>
+    this.orderService.orders().filter((order) =>
+      ['CONFIRMED', 'PROCESSING', 'READY_TO_PACK', 'AWAITING_DISPATCH'].includes(order.status),
+    ),
+  );
+
+  protected useOrder(orderId: string): void {
+    const order = this.orderService.findById(orderId);
+    if (!order) {
+      this.tripForm.patchValue({ orderId: '' });
+      return;
+    }
+    this.packReady.set(order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT');
+    this.tripForm.patchValue({
+      type: 'DELIVERY',
+      orderId: order.id,
+      originName: this.tripForm.controls.originName.value.trim() || 'ngong 002',
+      originAddress: this.tripForm.controls.originAddress.value.trim() || 'P.O. Box 57511',
+      destinationName: order.orderNumber || 'Customer',
+      destinationAddress: order.destinationAddress || order.destinationName,
+    });
+  }
+
+  protected packSelectedOrder(): void {
+    if (this.pendingTripAction()) return;
+    const orderId = this.tripForm.controls.orderId.value;
+    if (!orderId) {
+      this.tripFormError.set('Choose the paid order before packing it.');
+      return;
+    }
+    this.tripFormError.set('');
+    this.pendingTripAction.set('pack');
+    this.orderService
+      .prepareForDriver(orderId)
+      .pipe(finalize(() => this.pendingTripAction.set('')))
+      .subscribe({
+        next: () => {
+          this.packReady.set(true);
+          this.tripFormError.set('');
+        },
+        error: (error) =>
+          this.tripFormError.set(
+            error?.error?.message ?? error?.message ?? 'The order could not be packed.',
+          ),
+      });
+  }
+
+  private pin(value: number | null): number | null {
+    return value == null || Number.isNaN(Number(value)) ? null : Number(value);
+  }
+
   protected createTrip(): void {
     if (this.pendingTripAction()) return;
     if (this.tripForm.invalid) {
       this.tripForm.markAllAsTouched();
+      return;
+    }
+    if (this.tripForm.controls.type.value === 'DELIVERY' && !this.tripForm.controls.orderId.value) {
+      this.tripFormError.set('Choose the paid customer order for this delivery.');
       return;
     }
     this.tripFormError.set('');
@@ -173,8 +231,8 @@ export class DistributorLogisticsComponent {
         origin: {
           name: value.originName,
           address: value.originAddress,
-          latitude: value.originLat,
-          longitude: value.originLng,
+          latitude: this.pin(value.originLat),
+          longitude: this.pin(value.originLng),
         },
         scheduledStartLabel: value.scheduledStartLabel || undefined,
         stops: [
@@ -183,8 +241,8 @@ export class DistributorLogisticsComponent {
             location: {
               name: value.destinationName,
               address: value.destinationAddress,
-              latitude: value.destinationLat,
-              longitude: value.destinationLng,
+              latitude: this.pin(value.destinationLat),
+              longitude: this.pin(value.destinationLng),
             },
             contactName: value.contactName || undefined,
             contactPhone: value.contactPhone || undefined,
@@ -223,7 +281,7 @@ export class DistributorLogisticsComponent {
       .subscribe({
         next: () => {
           this.tripService.refresh();
-          this.assignmentMessage.set('Driver assignment updated.');
+          this.assignmentMessage.set('Driver and vehicle assignment updated.');
         },
         error: (error) =>
           this.assignmentMessage.set(
@@ -244,13 +302,20 @@ export class DistributorLogisticsComponent {
       trip.stops
         .map((stop) => stop.orderNumber)
         .filter((orderNumber): orderNumber is string => !!orderNumber)
-        .some(
-          (orderNumber) =>
-            this.orderService
-              .orders()
-              .find((order) => order.orderNumber === orderNumber || order.id === orderNumber)
-              ?.paymentStatus !== 'PAID',
-        )
+        .some((orderNumber) => {
+          const order = this.orderService
+            .orders()
+            .find((row) => row.orderNumber === orderNumber || row.id === orderNumber);
+          if (!order) return false;
+          if (
+            ['CONFIRMED', 'PROCESSING', 'READY_TO_PACK', 'AWAITING_DISPATCH', 'IN_TRANSIT'].includes(
+              order.status,
+            )
+          ) {
+            return false;
+          }
+          return order.paymentStatus !== 'PAID';
+        })
     ) {
       this.assignmentMessage.set(
         'Every customer order on a delivery trip must have backend-confirmed payment before dispatch.',

@@ -2,7 +2,7 @@
   <header class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
     <div>
       <nav aria-label="Breadcrumb" class="mb-2 flex items-center gap-2 text-xs text-slate-400">
-        <a routerLink="/manufacturer/dashboard" class="hover:text-blue-600">LogiFlow</a>
+        <a routerLink="/manufacturer/dashboard" class="hover:text-blue-600">MyDistro</a>
         <span aria-hidden="true">›</span>
         <a routerLink="/manufacturer/warehouses" class="hover:text-blue-600">Warehouses</a>
         <span aria-hidden="true">›</span>
@@ -435,7 +435,8 @@
           <button type="button" (click)="closeDialogs()" class="h-9 rounded border px-3 text-xs">
             Cancel</button
           ><button
-            type="submit"
+            type="button"
+            (click)="confirmDispatch()"
             class="h-9 rounded bg-blue-600 px-3 text-xs font-medium text-white"
           >
             Save location
@@ -650,7 +651,7 @@
       <div class="flex items-start justify-between gap-3">
         <div>
           <h2 id="dispatch-title" class="text-base font-semibold text-slate-900">
-            Create shipment
+            Prepare trip for shipment
           </h2>
           <p class="mt-1 text-xs text-slate-500">
             {{ order.orderNumber }} · {{ order.packages }} package(s)
@@ -667,7 +668,7 @@
         </button>
       </div>
       <div class="mt-4 space-y-3">
-        <p class="text-xs text-slate-600">Dispatch updates an existing backend shipment from READY_FOR_DISPATCH to IN_TRANSIT. Create that shipment first in Shipments. Driver and vehicle assignment belongs to a separate trip.</p>
+        <p class="text-xs text-slate-600">Open trip operations to create a trip for this purchase order and any other ready orders going to the same destination. The stock warehouse is used as the trip origin. Assign a driver and vehicle before starting dispatch.</p>
         <div class="flex justify-end gap-2 pt-2">
           <button
             type="button"
@@ -681,7 +682,7 @@
             [disabled]="saving()"
             class="h-9 rounded bg-blue-600 px-3 text-xs font-medium text-white disabled:opacity-50"
           >
-            {{ saving() ? 'Dispatching…' : 'Dispatch shipment' }}
+            Open trip operations
           </button>
         </div>
       </div>

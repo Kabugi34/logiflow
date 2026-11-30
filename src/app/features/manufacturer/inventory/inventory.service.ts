@@ -44,6 +44,12 @@ export class ManufacturerInventoryService {
   }
 
   getTerminalId(): string { return this.activeTerminalId(); }
+  warehouseIdForStockItem(stockItemId: string): string | null {
+    return this.records().find(record => record.stockItemId === stockItemId)?.warehouseId ?? null;
+  }
+  warehouseIdForSku(sku: string): string | null {
+    return this.records().find(record => record.sku === sku)?.warehouseId ?? null;
+  }
   setTerminal(terminalId: string): void { this.activeTerminalId.set(terminalId); }
   getCategories(): string[] { return [...new Set(this.records().map(record => record.category).filter((x): x is string => !!x))]; }
   getRows(category = 'All categories'): InventoryRow[] {

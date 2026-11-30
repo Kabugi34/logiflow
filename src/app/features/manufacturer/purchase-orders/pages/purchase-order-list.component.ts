@@ -46,7 +46,7 @@ export class PurchaseOrderListComponent {
     this.exportError.set('');
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      this.exportError.set('Allow pop-ups for LogiFlow to export purchase orders as a PDF.');
+      this.exportError.set('Allow pop-ups for MyDistro to export purchase orders as a PDF.');
       return;
     }
 
@@ -83,11 +83,11 @@ export class PurchaseOrderListComponent {
         .number { text-align: right; white-space: nowrap; }
         footer { margin-top: 20px; color: #64748b; font-size: 10px; }
       </style></head><body>
-      <header><div class="brand">LogiFlow · Manufacturer Workspace</div><h1>Distributor Purchase Orders</h1>
+      <header><div class="brand">MyDistro · Manufacturer Workspace</div><h1>Distributor Purchase Orders</h1>
       <p>${this.orderService.orders().length} purchase orders · Generated ${new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium' }).format(new Date())}</p></header>
       <table><thead><tr><th>PO Number</th><th>Distributor</th><th>Manufacturer</th><th>Issue Date</th><th>Products</th><th class="number">Total Value</th><th>Status</th></tr></thead>
       <tbody>${rows || '<tr><td colspan="7">No purchase orders found.</td></tr>'}</tbody></table>
-      <footer>LogiFlow purchase order report</footer></body></html>`;
+      <footer>MyDistro purchase order report</footer></body></html>`;
 
     printWindow.document.open();
     printWindow.document.write(html);

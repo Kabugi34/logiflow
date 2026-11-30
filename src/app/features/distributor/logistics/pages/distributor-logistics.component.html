@@ -5,7 +5,7 @@
         routerLink="/distributor/dashboard"
         queryParamsHandling="preserve"
         class="hover:text-blue-600"
-        >LogiFlow</a
+        >MyDistro</a
       >
       <span aria-hidden="true">›</span>
       <span class="font-medium text-slate-600">Logistics</span>
@@ -223,7 +223,7 @@
                     Trip: {{ shipment.tripStatus.replace('_', ' ') }} · Orders: {{ shipment.status.replace('_', ' ') }}
                   </span>
                 </td>
-                <td class="px-3 py-3 text-slate-500">{{ shipment.vehicleId ?? 'Unassigned' }}</td>
+                <td class="px-3 py-3 text-slate-500">{{ shipment.vehicleRegistration || shipment.vehicleId || 'Unassigned' }}</td>
                 <td class="whitespace-nowrap px-3 py-3 text-slate-500">
                   {{ shipment.orders[0]?.orderDate | date: 'dd MMM' }}
                 </td>
@@ -272,7 +272,7 @@
           <div class="flex items-center justify-between gap-3">
             <dt class="text-[10px] uppercase tracking-wide text-slate-400">Vehicle</dt>
             <dd class="font-medium text-slate-800">
-              {{ activeOutbound.vehicleId ?? 'Awaiting assignment' }}
+              {{ selectedOutboundShipment()?.vehicleRegistration || selectedOutboundShipment()?.vehicleId || 'Awaiting assignment' }}
             </dd>
           </div>
           <div class="flex items-center justify-between gap-3">
@@ -370,6 +370,7 @@
           <div class="h-56 overflow-hidden rounded border border-slate-200">
             <app-logistics-route-map
               [route]="selectedTripRoute()"
+              [geometry]="trip.routeGeometry"
               [currentIndex]="selectedTripRoute().length ? selectedTripRoute().length - 1 : 0"
               routeLabel="Backend trip route"
             />
@@ -383,7 +384,7 @@
               class="h-8 rounded border px-2 text-xs"
             >
               <option value="">Choose an available driver</option>
-              @for (driver of fleetService.standbyDrivers(); track driver.id) {
+              @for (driver of fleetService.assignableDrivers(); track driver.id) {
                 <option [value]="driver.id">{{ driver.name }} · {{ driver.phone }}</option>
               }</select
             ><select aria-label="Assign available vehicle" [value]="selectedVehicleId()" (change)="selectedVehicleId.set($any($event.target).value)" class="h-8 rounded border px-2 text-xs"><option value="">Choose available vehicle</option>@for (vehicle of fleetService.availableVehicles(); track vehicle.id) { <option [value]="vehicle.id">{{ vehicle.plate }} · {{ vehicle.model }}</option> }</select><button
@@ -396,7 +397,12 @@
             </button>
             @if (trip.status === 'SCHEDULED' && trip.driverId && trip.vehicleId) { <button type="button" (click)="dispatchSelectedTrip()" [disabled]="!!pendingTripAction()" class="h-8 rounded border border-blue-200 px-3 text-xs text-blue-700">{{ pendingTripAction() === 'dispatch' ? 'Dispatching…' : 'Dispatch trip' }}</button> }
           </div>
-          @if (assignmentMessage()) {
+            @if (trip.vehicleRegistration || trip.vehicleId) {
+              <p class="w-full text-xs text-emerald-700">
+                Vehicle {{ trip.vehicleRegistration || trip.vehicleId }} is assigned to this trip.
+              </p>
+            }
+            @if (assignmentMessage()) {
             <p role="status" class="mt-1 text-[10px] text-slate-600">{{ assignmentMessage() }}</p>
           }
           @if (selectedTripPings().length) {
@@ -440,6 +446,36 @@
             <option value="RESTOCK">Supplier restock</option>
           </select></label
         >
+        @if (tripForm.controls.type.value === 'DELIVERY') {
+          <label class="block space-y-1">
+            <span class="text-xs">Customer order</span>
+            <select
+              class="h-9 w-full rounded border px-2 text-xs"
+              [value]="tripForm.controls.orderId.value"
+              (change)="useOrder($any($event.target).value)"
+            >
+              <option value="">Choose a paid order</option>
+              @for (order of dispatchableOrders(); track order.id) {
+                <option [value]="order.id">
+                  {{ order.orderNumber }} · {{ order.status }}
+                </option>
+              }
+            </select>
+          </label>
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              (click)="packSelectedOrder()"
+              [disabled]="!!pendingTripAction()"
+              class="h-9 rounded border border-blue-200 px-3 text-xs text-blue-700 disabled:opacity-60"
+            >
+              {{ pendingTripAction() === 'pack' ? 'Packing…' : 'Pack for the driver' }}
+            </button>
+            @if (packReady()) {
+              <span class="text-xs text-emerald-700">Packed. Create the trip, then assign a driver.</span>
+            }
+          </div>
+        }
         <div class="grid gap-3 sm:grid-cols-2">
           <fieldset class="space-y-2 rounded border p-3">
             <legend class="px-1 text-xs font-semibold">Origin</legend>

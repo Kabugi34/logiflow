@@ -1,9 +1,13 @@
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ManufacturerPurchaseOrderService } from '../purchase-order.service';
 import { PurchaseOrderLine } from '../purchase-order.models';
+import {
+  hasAwaitingBankPayment,
+  SettlementPayment,
+} from '../../../../core/models/purchase-order-settlement.model';
 import { PurchaseOrderStatusComponent } from '../components/purchase-order-status/purchase-order-status.component';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -11,7 +15,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 @Component({
   selector: 'app-purchase-order-review',
   standalone: true,
-  imports: [CurrencyPipe, DecimalPipe, RouterLink, PurchaseOrderStatusComponent],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink, PurchaseOrderStatusComponent],
   templateUrl: './purchase-order-review.component.html'
 })
 export class PurchaseOrderReviewComponent {
@@ -25,12 +29,78 @@ export class PurchaseOrderReviewComponent {
   protected readonly savingDecision = signal(false);
   protected readonly refreshing = this.orderService.loading;
   protected readonly canReview = this.auth.hasRole('MANUFACTURER_ADMIN');
+  /** Only the supplier's administrator may confirm money received; the API enforces this too. */
+  protected readonly canConfirmPayments = this.auth.hasRole('MANUFACTURER_ADMIN');
+  protected readonly amountInputs = signal<Record<string, string>>({});
+  protected readonly confirmingPaymentId = signal<string | null>(null);
+  protected readonly paymentError = signal('');
+  protected readonly paymentNotice = signal('');
   protected readonly operationBusy = signal(false);
   protected readonly operationMessage = signal('');
   protected readonly locationStockBlocked = signal(false);
   protected readonly pickedValues = signal<Record<string, number>>({});
   protected readonly packedValues = signal<Record<string, number>>({});
   protected readonly packageCount = signal(1);
+
+  protected readonly payments = computed(() =>
+    (this.order()?.settlements ?? [])
+      .flatMap((settlement) => settlement.payments)
+      .sort((a, b) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt)),
+  );
+  protected readonly hasAwaitingPayment = computed(() =>
+    hasAwaitingBankPayment(this.order()?.settlements ?? []),
+  );
+  protected amountFor(paymentId: string): string {
+    const typed = this.amountInputs()[paymentId];
+    if (typed !== undefined) return typed;
+    const order = this.order();
+    return order ? order.totalAmount.toFixed(2) : '';
+  }
+
+  protected setAmount(paymentId: string, value: string): void {
+    this.amountInputs.update((current) => ({ ...current, [paymentId]: value }));
+  }
+
+  protected confirmPayment(payment: SettlementPayment): void {
+    const order = this.order();
+    if (!order || !this.canConfirmPayments || this.confirmingPaymentId()) return;
+    this.paymentError.set('');
+    this.paymentNotice.set('');
+    const amountText = this.amountFor(payment.id).trim();
+    const amount = Number(amountText);
+    if (!/^\d+(\.\d{1,2})?$/.test(amountText) || !Number.isFinite(amount) || amount <= 0) {
+      this.paymentError.set('Enter the amount received, up to two decimal places.');
+      return;
+    }
+    this.confirmingPaymentId.set(payment.id);
+    this.orderService
+      .confirmBankPayment(order.id, payment.payerReference, amount)
+      .pipe(finalize(() => this.confirmingPaymentId.set(null)))
+      .subscribe({
+        next: () => this.paymentNotice.set(`Payment ${payment.payerReference} confirmed.`),
+        error: (error) =>
+          this.paymentError.set(
+            error?.error?.message ?? 'The payment could not be confirmed. Check the amount received.',
+          ),
+      });
+  }
+
+  protected viewProof(payment: SettlementPayment): void {
+    const order = this.order();
+    if (!order || !payment.proofDocumentId) return;
+    this.paymentError.set('');
+    this.orderService.downloadProof(order.id, payment.proofDocumentId).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `payment-proof-${payment.payerReference}`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.paymentError.set('The payment proof could not be downloaded.'),
+    });
+  }
 
   protected totalValue(lines: PurchaseOrderLine[]): number {
     return lines.reduce((sum, line) => sum + line.requestedQuantity * line.unitPrice, 0);

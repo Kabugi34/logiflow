@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { throwError } from 'rxjs';
+import { forkJoin, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
 import { API_ENDPOINTS } from '../../../core/api/api-endpoints';
 import { normalizePaymentStatus } from '../../../core/models/payment.model';
 import { PaymentService } from '../../payments/payment.service';
@@ -97,6 +97,9 @@ export class DistributorOrderService {
           tripStatus: trip.status,
           orderIds: orders.map((order) => order.id),
           orders,
+          driverId: trip.driverId,
+          vehicleId: trip.vehicleId,
+          vehicleRegistration: trip.vehicleRegistration,
           totalValue: orders.reduce((sum, order) => sum + this.total(order), 0),
           route,
           currentRouteIndex: Math.max(0, route.length - 1),
@@ -169,6 +172,38 @@ export class DistributorOrderService {
       phoneNumber,
     });
   }
+  /**
+   * Picks every line and packs the order into one package so a delivery trip
+   * can be dispatched. An order already waiting for a driver is left as it is.
+   */
+  prepareForDriver(orderId: string): Observable<void> {
+    const order = this.findById(orderId);
+    if (!order) return throwError(() => new Error('Order not found.'));
+    if (order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT') {
+      return of(undefined);
+    }
+    const lines = order.lines.filter((line) => line.orderItemId && line.quantity > 0);
+    if (!lines.length) {
+      return throwError(() => new Error('This order has no lines that can be packed.'));
+    }
+    const picked: Observable<unknown> = order.status === 'READY_TO_PACK'
+      ? of(null)
+      : forkJoin(
+          lines.map((line) =>
+            this.http.post(API_ENDPOINTS.warehouseOperations.orderPick(order.id), {
+              orderItemId: line.orderItemId,
+              pickedQuantity: line.quantity,
+            }),
+          ),
+        );
+    return picked.pipe(
+      switchMap(() =>
+        this.http.post(API_ENDPOINTS.warehouseOperations.orderPack(order.id), { packageCount: 1 }),
+      ),
+      tap(() => this.refresh()),
+      map(() => undefined),
+    );
+  }
   getPaymentStatus(orderId: string) {
     return this.payments.verifyOrderPayment('CUSTOMER_ORDER', orderId);
   }
@@ -209,7 +244,7 @@ export class DistributorOrderService {
   private toOrder(row: ApiOrder): CustomerOrder {
     const knownStatuses: CustomerOrder['status'][] = [
       'PREPARING', 'IN_TRANSIT', 'REROUTED', 'COMPLETED', 'PENDING', 'CONFIRMED',
-      'PROCESSING', 'AWAITING_DISPATCH', 'DELIVERED', 'PARTIALLY_DELIVERED',
+      'PROCESSING', 'READY_TO_PACK', 'AWAITING_DISPATCH', 'DELIVERED', 'PARTIALLY_DELIVERED',
       'CANCELLED', 'REFUNDED', 'FAILED',
     ];
     const status = knownStatuses.includes(row.status as CustomerOrder['status'])

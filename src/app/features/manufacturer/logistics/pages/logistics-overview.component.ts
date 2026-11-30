@@ -1,9 +1,13 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ManufacturerLogisticsService } from '../logistics.service';
 import { TripStatusComponent } from '../components/trip-status/trip-status.component';
+import { ManufacturerPurchaseOrderService } from '../../purchase-orders/purchase-order.service';
+import { ManufacturerWarehouseService } from '../../warehouses/warehouse.service';
+import { ManufacturerInventoryService } from '../../inventory/inventory.service';
+import { EMPTY, catchError, finalize, of, switchMap, throwError } from 'rxjs';
 
 @Component({
   selector: 'app-logistics-overview',
@@ -17,4 +21,105 @@ export class LogisticsOverviewComponent {
   protected readonly trips = this.logisticsService.trips;
   protected readonly metrics = this.logisticsService.metrics;
   protected readonly shipmentContext = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  private readonly orders = inject(ManufacturerPurchaseOrderService);
+  private readonly inventory = inject(ManufacturerInventoryService);
+  protected readonly warehouses = inject(ManufacturerWarehouseService);
+  protected readonly createOpen = signal(false);
+  protected readonly destinationId = signal('');
+  protected readonly createBusy = signal(false);
+  protected readonly createMessage = signal('');
+  protected readonly readyGroups = computed(() => {
+    const eligible = this.orders.orders().filter(order => order.status === 'ACCEPTED' && order.paymentStatus === 'PAID' && order.fulfilmentStatus === 'READY_FOR_DISPATCH' && !!order.destinationWarehouseId);
+    const groups = new Map<string, { destinationId: string; originId: string; orders: typeof eligible }>();
+    for (const order of eligible) {
+      const destination = order.destinationWarehouseId!;
+      const stockWarehouses = [...new Set(order.lines.map(line => line.stockItemId
+        ? this.inventory.warehouseIdForStockItem(line.stockItemId)
+        : this.inventory.warehouseIdForSku(line.sku)).filter((id): id is string => !!id))];
+      if (stockWarehouses.length !== 1 || order.lines.some(line => !(line.stockItemId
+        ? this.inventory.warehouseIdForStockItem(line.stockItemId)
+        : this.inventory.warehouseIdForSku(line.sku)))) continue;
+      const originId = stockWarehouses[0];
+      const key = `${destination}:${originId}`;
+      if (!groups.has(key)) groups.set(key, { destinationId: destination, originId, orders: [] });
+      groups.get(key)!.orders.push(order);
+    }
+    return [...groups.entries()].map(([key, group]) => ({ key, ...group, label: this.warehouses.findById(group.destinationId)?.name ?? group.orders[0].destinationHub ?? group.destinationId, originLabel: this.warehouses.findById(group.originId)?.name ?? group.originId }));
+  });
+  protected readonly selectedGroup = computed(() => this.readyGroups().find(group => group.key === this.destinationId()));
+
+  constructor() {
+    effect(() => {
+      const context = this.shipmentContext();
+      if (context.get('shipmentId')) untracked(() => {
+        if (!this.createOpen()) this.openCreateTrip();
+      });
+    });
+  }
+
+  protected openCreateTrip(): void {
+    const shipmentOrderId = this.shipmentContext().get('purchaseOrderId');
+    const order = shipmentOrderId ? this.orders.findById(shipmentOrderId) : undefined;
+    const matchingGroup = this.readyGroups().find(group => group.destinationId === order?.destinationWarehouseId);
+    this.destinationId.set(matchingGroup?.key ?? this.readyGroups()[0]?.key ?? '');
+    this.createMessage.set('');
+    this.createOpen.set(true);
+  }
+
+  protected createTrip(): void {
+    const group = this.selectedGroup();
+    if (!group) {
+      this.createMessage.set('Choose a destination for the ready orders.');
+      return;
+    }
+    if (this.createBusy()) return;
+    const origin = this.warehouses.findById(group.originId);
+    if (!origin) {
+      this.createMessage.set('The origin warehouse linked to these goods could not be found.');
+      return;
+    }
+    const destinationWarehouse = this.warehouses.findById(group.destinationId);
+    const destinationFromOrder = group.orders[0].destinationWarehouse;
+    const destination = {
+      name: destinationWarehouse?.name ?? destinationFromOrder?.name,
+      address: destinationWarehouse?.address ?? destinationFromOrder?.address,
+      city: destinationWarehouse?.city ?? destinationFromOrder?.city,
+      postalCode: destinationWarehouse?.postalCode ?? destinationFromOrder?.postalCode,
+      latitude: destinationWarehouse?.latitude ?? destinationFromOrder?.latitude,
+      longitude: destinationWarehouse?.longitude ?? destinationFromOrder?.longitude,
+    };
+    this.createBusy.set(true);
+    const originAddress = [origin.address, origin.city, origin.postalCode, 'Kenya'].filter(Boolean).join(', ');
+    const originLocation$ = origin.latitude != null && origin.longitude != null
+      ? of({ latitude: origin.latitude, longitude: origin.longitude })
+      : this.warehouses.geocodeAddress(originAddress);
+    const destinationAddress = [destination.address, destination.city, destination.postalCode, 'Kenya'].filter(Boolean).join(', ');
+    originLocation$.pipe(
+      switchMap(originLocation => {
+        if ((destination.latitude == null || destination.longitude == null) && !destination.address) {
+          return throwError(() => new Error('Origin coordinates were derived from the saved address, but destination coordinates and address are not available from the purchase-order API.'));
+        }
+        const destinationLocation$ = destination.latitude != null && destination.longitude != null
+          ? of({ latitude: destination.latitude, longitude: destination.longitude })
+          : this.warehouses.geocodeAddress(destinationAddress);
+        return destinationLocation$.pipe(switchMap(destinationLocation => this.logisticsService.createTrip({
+          tripType: 'DELIVERY',
+          origin: { name: origin.name, address: origin.address, ...originLocation },
+          stops: group.orders.map((order, index) => ({ sequence: index + 1, location: { name: destination.name ?? group.label, address: destination.address ?? '', ...destinationLocation }, orderId: order.id })),
+        })));
+      }),
+      catchError(error => {
+        this.createMessage.set(error?.error?.message ?? error?.message ?? 'Warehouse locations could not be found.');
+        return EMPTY;
+      }),
+      finalize(() => this.createBusy.set(false)),
+    ).subscribe({
+      next: trip => {
+        this.createOpen.set(false);
+        this.logisticsService.refresh();
+        this.createMessage.set(`Trip ${trip.tripNumber ?? trip.id} created for ${group.orders.length} ready order(s) going to ${destination.name ?? group.label}.`);
+      },
+      error: error => this.createMessage.set(error?.error?.message ?? 'Trip could not be created.'),
+    });
+  }
 }

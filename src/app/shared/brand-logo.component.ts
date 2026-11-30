@@ -6,11 +6,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   template: `
     <span class="inline-flex min-w-0 items-center gap-2">
       <img
-        src="3.svg"
+        src="/mydistro-mark.jpg"
         width="40"
         height="40"
         alt=""
-        class="h-8 w-8 shrink-0 object-contain sm:h-10 sm:w-10"
+        class="h-8 w-8 shrink-0 rounded-lg object-cover sm:h-10 sm:w-10"
       />
       @if (!iconOnly()) {
         <span class="flex min-w-0 flex-col">
@@ -18,7 +18,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
             class="text-sm font-semibold leading-4"
             [class.text-slate-900]="!inverse()"
             [class.text-white]="inverse()"
-            >LogiFlow</span
+            >MyDistro</span
           >
           @if (subtitle()) {
             <span
