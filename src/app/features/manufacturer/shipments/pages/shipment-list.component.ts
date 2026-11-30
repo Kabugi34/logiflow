@@ -124,15 +124,19 @@ export class ShipmentListComponent {
           });
         },
         error: (error) => {
-          const backendCode = error?.error?.code;
-          const backendMessage = error?.error?.message;
-          if (error?.status === 409 && (backendCode === 'CONFLICT' || backendMessage?.toLowerCase().includes('picked and packed'))) {
+          const backendMessage = String(error?.error?.message ?? '');
+          const normalizedMessage = backendMessage.toLowerCase();
+          if (error?.status === 409 && normalizedMessage.includes('fully picked and packed')) {
             this.packingOrderId.set(order.id);
             this.allocationError.set('This purchase order is not fully picked and packed yet. Open it to continue warehouse preparation, then return here to create the shipment.');
             this.purchaseOrderService.refresh();
             return;
           }
-          this.allocationError.set(backendMessage ?? 'Shipment could not be allocated. Check the purchase order and try again.');
+          if (error?.status === 409 && normalizedMessage.includes('no distributor offer exists')) {
+            this.allocationError.set('The backend could not match one or more purchase-order items to a distributor offer. Picking and packing are complete, so this is an order-to-offer linkage issue that needs backend correction; retrying shipment creation will not fix it.');
+            return;
+          }
+          this.allocationError.set(backendMessage || 'Shipment could not be allocated. Check the purchase order and try again.');
         },
       });
   }
