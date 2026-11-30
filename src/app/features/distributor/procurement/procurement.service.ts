@@ -3,11 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { API_ENDPOINTS } from '../../../core/api/api-endpoints';
 import { normalizePaymentStatus } from '../../../core/models/payment.model';
-import {
-  PurchaseOrderSettlement,
-  PurchasePaymentTerms,
-} from '../../../core/models/purchase-order-settlement.model';
-import { PaymentService } from '../../payments/payment.service';
+import { PurchasePaymentTerms } from '../../../core/models/purchase-order-settlement.model';
 import { DistributorCatalogService } from '../catalog/catalog.service';
 import {
   DistributorPurchaseOrder,
@@ -42,11 +38,6 @@ interface ApiPo {
   manufacturerName?: string | null;
   status: string;
   paymentStatus?: string | null;
-  paymentTerms?: PurchasePaymentTerms | null;
-  dueAt?: string | null;
-  overdue?: boolean | null;
-  amountPaid?: number | null;
-  amountOutstanding?: number | null;
   totalAmount: number;
   submittedAt: string;
   items: {
@@ -80,7 +71,6 @@ interface ProcurementProduct {
 export class DistributorProcurementService {
   private readonly http = inject(HttpClient);
   private readonly catalog = inject(DistributorCatalogService);
-  private readonly payments = inject(PaymentService);
   private readonly productRecords = signal<ProcurementProduct[]>([]);
   private readonly orderRecords = signal<DistributorPurchaseOrder[]>([]);
   readonly loading = signal(false);
@@ -163,7 +153,6 @@ export class DistributorProcurementService {
         const page = Array.isArray(result) ? result : (result.content ?? []);
         const orders = page.map((po) => this.toPurchaseOrder(po));
         this.orderRecords.set(orders);
-        for (const order of orders) this.refreshPaymentStatus(order.id);
         this.loading.set(false);
       },
       error: () => {
@@ -182,7 +171,6 @@ export class DistributorProcurementService {
             ? rows.map((existing) => (existing.id === id ? order : existing))
             : [order, ...rows],
         );
-        this.refreshPaymentStatus(order.id);
       },
       error: (error) =>
         this.error.set(error?.error?.message ?? 'Purchase order details could not be loaded.'),
@@ -190,37 +178,16 @@ export class DistributorProcurementService {
   }
 
   loadSettlements(id: string) {
-    return this.http.get<PurchaseOrderSettlement[]>(
-      API_ENDPOINTS.distributor.purchaseOrderSettlements(id),
-    );
-  }
-
-  /**
-   * Submits the bank reference and proof. This does not settle the order: it stays
-   * unpaid until the supplier's administrator confirms the amount received. The
-   * idempotency key must be reused when the same submission is retried.
-   */
-  submitBankTransfer(
-    orderId: string,
-    reference: string,
-    proof: File,
-    idempotencyKey: string,
-  ): Observable<void> {
-    const body = new FormData();
-    body.append('reference', reference.trim());
-    body.append('file', proof, proof.name);
-    return this.http
-      .post<ApiPo>(API_ENDPOINTS.distributor.purchaseOrderBankTransfer(orderId), body, {
-        headers: { 'Idempotency-Key': idempotencyKey },
-      })
-      .pipe(
-        map((row) => {
-          const order = this.toPurchaseOrder(row);
-          this.orderRecords.update((rows) =>
-            rows.map((existing) => (existing.id === orderId ? order : existing)),
-          );
-        }),
-      );
+    return this.http.get<
+      {
+        id: string;
+        status: string;
+        amount: number;
+        currency: string;
+        note: string | null;
+        settledAt: string | null;
+      }[]
+    >(API_ENDPOINTS.distributor.purchaseOrderSettlements(id));
   }
   findManufacturer(id: string): ProcurementManufacturer | undefined {
     return this.manufacturers().find((manufacturer) => manufacturer.id === id);
@@ -253,31 +220,6 @@ export class DistributorProcurementService {
     );
   }
 
-  initiatePayment(orderId: string, phoneNumber: string) {
-    return this.payments.initiate({
-      orderId,
-      orderType: 'PURCHASE_ORDER',
-      provider: 'MPESA',
-      phoneNumber,
-    });
-  }
-
-  recordPaymentStatus(orderId: string, status: string): void {
-    const paymentStatus = normalizePaymentStatus(status);
-    this.orderRecords.update((rows) =>
-      rows.map((order) => (order.id === orderId ? { ...order, paymentStatus } : order)),
-    );
-  }
-
-  private refreshPaymentStatus(orderId: string): void {
-    this.payments.verifyOrderPayment('PURCHASE_ORDER', orderId).subscribe({
-      next: (verification) => {
-        if (verification.paymentExists) this.recordPaymentStatus(orderId, verification.status);
-      },
-      error: () => undefined,
-    });
-  }
-
   createDraft(
     manufacturerId: string,
     draftLines: DraftProcurementLine[],
@@ -298,9 +240,6 @@ export class DistributorProcurementService {
         throw new Error('Enter a valid quantity for every product.');
       return { stockItemId: product.id, quantity: line.quantity };
     });
-    if (paymentTerms !== 'PAY_NOW') {
-      paymentTerms = 'PAY_NOW';
-    }
     return this.http
       .post<ApiPo>(API_ENDPOINTS.distributor.purchaseOrders, {
         supplierOrganizationId: manufacturerId,
@@ -339,11 +278,6 @@ export class DistributorProcurementService {
       expectedDelivery: '',
       status,
       paymentStatus: normalizePaymentStatus(po.paymentStatus),
-      paymentTerms: 'PAY_NOW',
-      dueAt: po.dueAt ?? null,
-      overdue: po.overdue ?? false,
-      amountPaid: po.amountPaid ?? 0,
-      amountOutstanding: po.amountOutstanding ?? po.totalAmount,
       destination: '',
       logisticsCost: 0,
       lines,

@@ -13,7 +13,6 @@ import {
   PurchasePaymentTerms,
 } from '../../../core/models/purchase-order-settlement.model';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
-import { PaymentService } from '../../payments/payment.service';
 
 interface ApiPo {
   id: string;
@@ -67,7 +66,6 @@ interface ApiPayment {
 export class ManufacturerPurchaseOrderService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly payments = inject(PaymentService);
   private readonly records = signal<ManufacturerPurchaseOrder[]>([]);
   private stockRecords: ApiStock[] = [];
   readonly orders = this.records.asReadonly();
@@ -104,9 +102,6 @@ export class ManufacturerPurchaseOrderService {
         this.stockRecords = stockRows;
         const mappedOrders = page.map((row) => this.mapOrder(row, stockRows));
         this.records.set(mappedOrders);
-        for (const order of mappedOrders) {
-          if (order.status === 'ACCEPTED' || order.status === 'FULFILLED') this.refreshPaymentStatus(order.id);
-        }
         this.error.set('');
         this.loading.set(false);
       },
@@ -279,29 +274,4 @@ export class ManufacturerPurchaseOrderService {
     return normalizePaymentStatus(status);
   }
 
-  private refreshPaymentStatus(orderId: string): void {
-    this.payments.verifyOrderPayment('PURCHASE_ORDER', orderId).subscribe({
-      next: (verification) => {
-        if (!verification.paymentExists) return;
-        this.records.update((rows) =>
-          rows.map((order) => order.id === orderId
-          ? {
-              ...order,
-              paymentStatus: verification.status,
-              paymentDetails: verification.status === 'PAID' && verification.transaction
-                ? {
-                    amount: verification.transaction.amount,
-                    currency: verification.transaction.currency,
-                    reference: verification.transaction.mpesaReceiptNumber || verification.transaction.paymentReference,
-                    mode: verification.transaction.provider,
-                    reconciledAt: verification.transaction.reconciledAt,
-                  }
-                : undefined,
-            }
-            : order),
-        );
-      },
-      error: () => undefined,
-    });
-  }
 }

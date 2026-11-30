@@ -168,7 +168,7 @@ export class DistributorOrderService {
     return this.payments.initiate({
       orderId,
       orderType: 'CUSTOMER_ORDER',
-      provider: 'MPESA',
+      provider: 'DARAJA',
       phoneNumber,
     });
   }

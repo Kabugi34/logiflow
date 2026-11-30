@@ -49,6 +49,10 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'finance/beneficiaries',
+        loadComponent: () => import('./features/payments/beneficiaries-page.component').then((module) => module.BeneficiariesPageComponent),
+      },
+      {
         path: 'dashboard',
         loadChildren: () =>
           import('./features/manufacturer/dashboard/dashboard.routes').then(
@@ -136,6 +140,10 @@ export const routes: Routes = [
           import('./features/payments/payments-page.component').then(
             (module) => module.PaymentsPageComponent,
           ),
+      },
+      {
+        path: 'finance/beneficiaries',
+        loadComponent: () => import('./features/payments/beneficiaries-page.component').then((module) => module.BeneficiariesPageComponent),
       },
       {
         path: 'dashboard',

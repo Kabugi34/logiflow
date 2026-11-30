@@ -6,8 +6,16 @@ export const API_ENDPOINTS = {
     transactions: `${API_CONFIG.baseUrl}/payments`,
     initiate: `${API_CONFIG.baseUrl}/payments/initiate`,
     ledgerBalance: `${API_CONFIG.baseUrl}/organization/ledger-balance`,
+    byId: (id: string) => `${API_CONFIG.baseUrl}/payments/${encodeURIComponent(id)}`,
+    orderPayments: (id: string) => `${API_CONFIG.baseUrl}/orders/${encodeURIComponent(id)}/payments`,
   },
-  organizationCustomers: `${API_CONFIG.baseUrl}/orders/customers`,
+  finance: {
+    banks: `${API_CONFIG.baseUrl}/finance/beneficiaries/banks`,
+    mobileMoneyProviders: `${API_CONFIG.baseUrl}/finance/beneficiaries/mobile-money-providers`,
+    resolveBankAccount: `${API_CONFIG.baseUrl}/finance/beneficiaries/resolve-bank-account`,
+    beneficiaries: `${API_CONFIG.baseUrl}/finance/beneficiaries`,
+    ledgerBalance: `${API_CONFIG.baseUrl}/organization/ledger-balance`,
+  },
   auth: {
     accessRequest: `${API_CONFIG.apiRoot}/access-requests`,
     activate: `${API_CONFIG.apiRoot}/access-requests/activate`,
@@ -28,7 +36,7 @@ export const API_ENDPOINTS = {
     purchaseOrderFinancialStatus: (id: string) =>
       `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/financial-status`,
     drivers: `${API_CONFIG.baseUrl}/drivers`,
-    driverInvitations: `${API_CONFIG.baseUrl}/drivers`,
+    driverInvitations: `${API_CONFIG.baseUrl}/drivers/invitations`,
     driver: (id: string) => `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}`,
     driverInvitationResend: (id: string) =>
       `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}/invitation/resend`,
@@ -70,10 +78,6 @@ export const API_ENDPOINTS = {
       `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/cancel-overdue`,
     purchaseOrderProof: (id: string, documentId: string) =>
       `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/settlement/proofs/${encodeURIComponent(documentId)}`,
-    distributorCredit: (distributorId: string) =>
-      `${API_CONFIG.baseUrl}/manufacturer/distributors/${encodeURIComponent(distributorId)}/credit`,
-    distributorStatement: (distributorId: string) =>
-      `${API_CONFIG.baseUrl}/manufacturer/distributors/${encodeURIComponent(distributorId)}/statement`,
     purchaseOrderDecision: (id: string) =>
       `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}/decision`,
     purchaseOrder: (id: string) => `${API_CONFIG.baseUrl}/manufacturer/purchase-orders/${encodeURIComponent(id)}`,
@@ -121,8 +125,6 @@ export const API_ENDPOINTS = {
       `${API_CONFIG.baseUrl}/purchase-orders/${encodeURIComponent(id)}`,
     purchaseOrderSettlements: (id: string) =>
       `${API_CONFIG.baseUrl}/purchase-orders/${encodeURIComponent(id)}/settlements`,
-    purchaseOrderBankTransfer: (id: string) =>
-      `${API_CONFIG.baseUrl}/purchase-orders/${encodeURIComponent(id)}/settlement/bank-transfer`,
     orders: `${API_CONFIG.baseUrl}/orders`,
     orderStatus: (id: string) => `${API_CONFIG.baseUrl}/orders/${encodeURIComponent(id)}/status`,
     paymentInitiate: `${API_CONFIG.baseUrl}/payments/initiate`,
@@ -140,7 +142,7 @@ export const API_ENDPOINTS = {
     warehouses: `${API_CONFIG.baseUrl}/warehouses`,
     warehouse: (id: string) => `${API_CONFIG.baseUrl}/warehouses/${encodeURIComponent(id)}`,
     drivers: `${API_CONFIG.baseUrl}/drivers`,
-    driverInvitations: `${API_CONFIG.baseUrl}/drivers`,
+    driverInvitations: `${API_CONFIG.baseUrl}/drivers/invitations`,
     driver: (id: string) => `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}`,
     driverInvitationResend: (id: string) =>
       `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}/invitation/resend`,

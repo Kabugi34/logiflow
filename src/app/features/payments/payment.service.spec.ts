@@ -23,9 +23,9 @@ describe('PaymentService', () => {
 
   it('deduplicates concurrent requests and never treats initiation as payment confirmation', () => {
     const request = {
-      orderId: 'po-42',
-      orderType: 'PURCHASE_ORDER' as const,
-      provider: 'MPESA' as const,
+      orderId: 'order-42',
+      orderType: 'CUSTOMER_ORDER' as const,
+      provider: 'DARAJA' as const,
       phoneNumber: '+254712345678',
     };
     const results: unknown[] = [];
@@ -34,12 +34,12 @@ describe('PaymentService', () => {
 
     const req = http.expectOne(API_ENDPOINTS.payments.initiate);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(request);
     expect(req.request.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(req.request.body).toEqual({ ...request, idempotencyKey: req.request.headers.get('Idempotency-Key') });
     req.flush({
       paymentId: 'payment-42',
       paymentReference: 'MPESA-REQ-42',
-      provider: 'MPESA',
+      provider: 'DARAJA',
       status: 'SUCCEEDED',
     });
 
@@ -47,14 +47,20 @@ describe('PaymentService', () => {
       {
         paymentId: 'payment-42',
         paymentReference: 'MPESA-REQ-42',
-        provider: 'MPESA',
+        provider: 'DARAJA',
         customerMessage: null,
+        status: 'SUCCEEDED',
+        authorizationUrl: null,
+        providerMode: null,
       },
       {
         paymentId: 'payment-42',
         paymentReference: 'MPESA-REQ-42',
-        provider: 'MPESA',
+        provider: 'DARAJA',
         customerMessage: null,
+        status: 'SUCCEEDED',
+        authorizationUrl: null,
+        providerMode: null,
       },
     ]);
 
@@ -86,30 +92,21 @@ describe('PaymentService', () => {
 
   it('allows a new attempt only after the backend verifies the previous attempt failed', () => {
     const request = {
-      orderId: 'po-retry',
-      orderType: 'PURCHASE_ORDER' as const,
-      provider: 'MPESA' as const,
+      orderId: 'order-retry',
+      orderType: 'CUSTOMER_ORDER' as const,
+      provider: 'DARAJA' as const,
       phoneNumber: '+254712345678',
     };
     service.initiate(request).subscribe();
     http.expectOne(API_ENDPOINTS.payments.initiate).flush({ paymentId: 'payment-first' });
 
     let status = '';
-    service.verifyOrderPayment('PURCHASE_ORDER', 'po-retry').subscribe((result) => {
+    service.verifyOrderPayment('CUSTOMER_ORDER', 'order-retry').subscribe((result) => {
       status = result.status;
     });
-    const verification = http.expectOne(
-      (request) => request.url === API_ENDPOINTS.payments.transactions
-        && request.params.get('orderType') === 'PURCHASE_ORDER'
-        && request.params.get('orderId') === 'po-retry',
-    );
-    verification.flush({
-      content: [{
-        id: 'payment-first', orderId: 'po-retry', orderType: 'PURCHASE_ORDER',
-        direction: 'OUTGOING', amount: 125, currency: 'KES', provider: 'MPESA',
-        status: 'FAILED', createdAt: '2026-10-28T09:00:00Z', updatedAt: '2026-10-28T09:01:00Z',
-        failureReason: 'Declined',
-      }],
+    http.expectOne(API_ENDPOINTS.distributor.paymentStatus('order-retry')).flush({
+      orderId: 'order-retry', paymentId: 'payment-first', status: 'FAILED', amount: 125,
+      mpesaReceiptNumber: null, failureReason: 'Declined',
     });
 
     expect(status).toBe('FAILED');
@@ -129,35 +126,75 @@ describe('PaymentService', () => {
           request.params.get('orderType') === 'PURCHASE_ORDER' &&
           request.params.get('orderId') === 'po-1',
       )
-      .flush({
-        content: [
-          {
-            id: 'payment-1',
-            paymentReference: 'MPESA-1',
-            orderId: 'po-1',
-            orderReference: 'PO-1',
-            orderType: 'PURCHASE_ORDER',
-            direction: 'INCOMING',
-            counterpartyName: 'Distributor',
-            amount: 300,
-            currency: 'KES',
-            provider: 'MPESA',
-            status: 'REFUNDED',
-            createdAt: '2026-10-28T09:00:00Z',
-            updatedAt: '2026-10-28T10:00:00Z',
-            reconciliationStatus: 'RECONCILED',
-          },
-        ],
-      });
+      .flush([{
+        id: 'settlement-1', status: 'SETTLED', amount: 300, currency: 'KES',
+        providerReference: 'SETTLE-1', createdAt: '2026-10-28T09:00:00Z', settledAt: '2026-10-28T10:00:00Z',
+      }]);
 
     expect(service.transactions()[0]).toMatchObject({
-      paymentReference: 'MPESA-1',
-      orderReference: 'PO-1',
+      paymentReference: 'SETTLE-1',
+      orderReference: 'po-1',
       amount: 300,
-      status: 'REFUNDED',
-      reconciliationStatus: 'RECONCILED',
+      status: 'SUCCEEDED',
+      direction: 'OUTGOING',
+      provider: '—',
+      reconciliationStatus: 'NOT_PROVIDED',
     });
     expect(service.loading()).toBe(false);
     expect(service.error()).toBe('');
+  });
+
+  it('adapts the customer PaymentResponse page without inventing reconciliation details', () => {
+    service.refreshTransactions('CUSTOMER_ORDER');
+    http.expectOne((request) => request.url === API_ENDPOINTS.payments.transactions
+      && request.params.get('orderType') === 'CUSTOMER_ORDER'
+      && !request.params.has('orderId')).flush({ content: [{
+      id: 'customer-payment-1', orderId: 'order-1', amount: 750, method: 'PAYSTACK',
+      status: 'CONFIRMED', initiatedAt: '2026-10-28T09:00:00Z', confirmedAt: null,
+      orderType: 'CUSTOMER_ORDER', provider: 'PAYSTACK', currency: 'KES',
+      providerMode: 'TEST', paymentReference: 'PAY-1',
+    }] });
+
+    expect(service.transactions()[0]).toMatchObject({
+      id: 'customer-payment-1', orderReference: 'order-1', direction: 'INCOMING',
+      provider: 'PAYSTACK', providerMode: 'TEST', status: 'SUCCEEDED',
+      createdAt: '2026-10-28T09:00:00Z', updatedAt: '2026-10-28T09:00:00Z',
+      counterpartyName: 'Customer order · order-1', reconciliationStatus: 'NOT_PROVIDED',
+      reconciliationReference: null,
+    });
+  });
+
+  it('adapts manufacturer purchase order settlements and empty settlement arrays', () => {
+    service.refreshTransactions('PURCHASE_ORDER', 'MANUFACTURER');
+    http.expectOne(API_ENDPOINTS.manufacturer.purchaseOrders).flush({ content: [{ id: 'po-in' }] });
+    http.expectOne((request) => request.url === API_ENDPOINTS.payments.transactions
+      && request.params.get('orderType') === 'PURCHASE_ORDER'
+      && request.params.get('orderId') === 'po-in').flush([{
+      id: 'settlement-in', status: 'PENDING', amount: 125, currency: 'KES',
+      providerReference: 'REF-IN', createdAt: '2026-10-28T09:00:00Z', settledAt: null,
+    }]);
+
+    expect(service.transactions()[0]).toMatchObject({
+      orderId: 'po-in', direction: 'INCOMING', status: 'PENDING', provider: '—',
+      mpesaReceiptNumber: null, reconciliationStatus: 'NOT_PROVIDED',
+      createdAt: '2026-10-28T09:00:00Z', updatedAt: '2026-10-28T09:00:00Z',
+    });
+    expect(service.transactions()[0]).not.toHaveProperty('providerMode');
+
+    service.refreshTransactions('PURCHASE_ORDER', 'MANUFACTURER');
+    http.expectOne(API_ENDPOINTS.manufacturer.purchaseOrders).flush({ content: [] });
+    expect(service.transactions()).toEqual([]);
+  });
+
+  it('initiates Paystack card payment without collecting a phone number', () => {
+    let authorizationUrl: string | null | undefined;
+    service.initiate({ orderId: 'order-paystack', orderType: 'CUSTOMER_ORDER', provider: 'PAYSTACK' })
+      .subscribe((result) => authorizationUrl = result.authorizationUrl);
+    const request = http.expectOne(API_ENDPOINTS.payments.initiate);
+    expect(request.request.body).toMatchObject({ orderId: 'order-paystack', orderType: 'CUSTOMER_ORDER', provider: 'PAYSTACK' });
+    expect(request.request.body.phoneNumber).toBeUndefined();
+    expect(request.request.body.idempotencyKey).toBe(request.request.headers.get('Idempotency-Key'));
+    request.flush({ paymentId: 'payment-paystack', status: 'PENDING', authorizationUrl: 'https://checkout.paystack.com/abc', providerMode: 'TEST' });
+    expect(authorizationUrl).toBe('https://checkout.paystack.com/abc');
   });
 });
