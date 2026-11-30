@@ -8,7 +8,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 
 const initialDrivers: FleetDriver[] = [];
 const initialVehicles: FleetVehicle[] = [];
-interface DriverDto { id: string; fullName?: string; name?: string; email: string; phoneNumber?: string; phone?: string; licenseNumber?: string; license?: string; nationalId?: string; licenseExpiryDate?: string; accountStatus?: DriverAccountStatus; operationalStatus?: DriverOperationalStatus; baseWarehouseId?: string | null; vehicleId?: string | null; activeTripId?: string | null; createdAt?: string; invitationStatus?: 'QUEUED' | 'SENT' | 'FAILED'; }
+interface DriverDto { id: string; fullName?: string; name?: string; email: string; phoneNumber?: string; phone?: string; licenseNumber?: string; license?: string; nationalId?: string; licenseExpiryDate?: string; accountStatus?: DriverAccountStatus; status?: string; approvalStatus?: string; available?: boolean; operationalStatus?: DriverOperationalStatus; baseWarehouseId?: string | null; vehicleId?: string | null; activeTripId?: string | null; createdAt?: string; invitationStatus?: 'QUEUED' | 'SENT' | 'FAILED'; }
 interface VehicleDto { id: string; organizationId?: string | number; plate?: string; registrationNumber?: string; type?: string; model?: string; maxWeightCapacity?: number; status?: string; condition?: VehicleCondition; driverId?: string | null; activeTripId?: string | null; }
 interface Page<T> { content?: T[]; }
 
@@ -85,8 +85,21 @@ export class ManufacturerFleetService {
   }
 
   private mapDriver(row: DriverDto): FleetDriver {
-    const operationalStatus = row.operationalStatus ?? 'OFF_DUTY';
-    return { id: row.id, name: row.fullName ?? row.name ?? '', email: row.email, phone: row.phoneNumber ?? row.phone ?? '', license: row.licenseNumber ?? row.license ?? '', nationalId: row.nationalId, licenseExpiryDate: row.licenseExpiryDate, accountStatus: row.accountStatus ?? 'INVITED', operationalStatus, status: operationalStatus === 'ON_TRIP' ? 'ACTIVE' : operationalStatus === 'AVAILABLE' ? 'STANDBY' : 'OFF_DUTY', baseWarehouseId: row.baseWarehouseId ?? null, invitationResends: 0, invitationStatus: row.invitationStatus, vehicleId: row.vehicleId ?? null, currentTripId: row.activeTripId ?? null, currentLocation: '', latitude: 0, longitude: 0, routeZone: '', slaPerformance: 0, deliveriesCompleted: 0, deliveriesPending: 0, recentActivity: [] };
+    const accountStatus = this.accountStatusOf(row);
+    const operationalStatus = row.operationalStatus
+      ?? (row.available ? 'AVAILABLE' : 'OFF_DUTY');
+    return { id: row.id, name: row.fullName ?? row.name ?? '', email: row.email, phone: row.phoneNumber ?? row.phone ?? '', license: row.licenseNumber ?? row.license ?? '', nationalId: row.nationalId, licenseExpiryDate: row.licenseExpiryDate, accountStatus, operationalStatus, status: operationalStatus === 'ON_TRIP' ? 'ACTIVE' : operationalStatus === 'AVAILABLE' ? 'STANDBY' : 'OFF_DUTY', baseWarehouseId: row.baseWarehouseId ?? null, invitationResends: 0, invitationStatus: row.invitationStatus, vehicleId: row.vehicleId ?? null, currentTripId: row.activeTripId ?? null, currentLocation: '', latitude: 0, longitude: 0, routeZone: '', slaPerformance: 0, deliveriesCompleted: 0, deliveriesPending: 0, recentActivity: [] };
+  }
+
+  private accountStatusOf(row: DriverDto): DriverAccountStatus {
+    if (row.accountStatus) return row.accountStatus;
+    const account = (row.status ?? '').toUpperCase();
+    const approval = (row.approvalStatus ?? '').toUpperCase();
+    if (account === 'SUSPENDED' || account === 'DEACTIVATED' || account === 'INACTIVE') return 'SUSPENDED';
+    if (approval === 'PENDING_REVIEW' || approval === 'REJECTED') return 'PENDING_APPROVAL';
+    if (account === 'ACTIVE' && (approval === 'APPROVED' || approval === '')) return 'ACTIVE';
+    if (account === 'INVITED') return 'INVITED';
+    return 'INVITED';
   }
 
   private mapVehicle(row: VehicleDto): FleetVehicle {
