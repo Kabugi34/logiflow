@@ -36,6 +36,7 @@
           <th class="p-3">Licence</th>
           <th class="p-3">Account status</th>
           <th class="p-3">Availability</th>
+          <th class="p-3">Assigned vehicle</th>
           <th class="p-3">Actions</th>
         </tr>
       </thead>
@@ -51,6 +52,14 @@
             <td class="p-3">{{ label(d.accountStatus) }}</td>
             <td class="p-3">{{ d.operationalStatus.replace('_', ' ') }}</td>
             <td class="p-3">
+              @if (assignedVehicle(d.id); as vehicle) {
+                <span class="font-medium text-slate-800">{{ vehicle.plate }}</span>
+                <span class="block text-slate-500">{{ vehicle.type }}</span>
+              } @else {
+                <span class="text-slate-400">Not assigned</span>
+              }
+            </td>
+            <td class="p-3">
               @if (d.accountStatus === 'ACTIVE') {
                 <select
                   [value]="d.operationalStatus === 'AVAILABLE' ? 'AVAILABLE' : 'OFF_DUTY'"
@@ -65,7 +74,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="6" class="p-8 text-center text-slate-500">
+            <td colspan="7" class="p-8 text-center text-slate-500">
               No drivers yet. Add a driver to begin.
             </td>
           </tr>

@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { trimmedRequired } from '../../../../core/forms/form-validators';
 import { WarehouseOrder } from '../../../warehouse-operations/warehouse-operations.models';
@@ -28,6 +28,7 @@ import { ManufacturerShipmentService } from '../../shipments/shipment.service';
 export class ManufacturerWarehouseOperationsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   protected readonly operations = inject(WarehouseOperationsService);
   protected readonly inventory = inject(ManufacturerInventoryService);
   protected readonly purchaseOrders = inject(ManufacturerPurchaseOrderService);
@@ -281,27 +282,11 @@ export class ManufacturerWarehouseOperationsComponent implements OnInit {
       return;
     }
 
-    this.saving.set(true);
-    this.shipments
-      .updateStatus(shipment.id, 'IN_TRANSIT')
-      .subscribe({
-        next: (shipment) => {
-          this.feedback.set(
-            `Shipment ${shipment.id} was dispatched. Assign a driver and vehicle through trip operations if needed.`,
-          );
-          this.error.set('');
-          this.selectedDispatchOrderId.set('');
-          this.inventory.refresh();
-          this.purchaseOrders.refresh();
-          this.shipments.refresh();
-          this.operations.refreshPersistedWarehouseData('MANUFACTURER');
-          this.saving.set(false);
-        },
-        error: (error) => {
-          this.showError(error, 'Shipment could not be created.');
-          this.saving.set(false);
-        },
-      });
+    this.selectedDispatchOrderId.set('');
+    void this.router.navigate(['/manufacturer/logistics'], {
+      queryParams: { shipmentId: shipment.id, purchaseOrderId: purchaseOrder.id },
+      queryParamsHandling: 'merge',
+    });
   }
 
   protected closeDialogs(): void {

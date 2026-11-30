@@ -27,6 +27,7 @@ interface ApiPo {
   customerOrganizationName?: string | null;
   organizationName?: string | null;
   destinationWarehouseId?: string | null;
+  destinationWarehouse?: { id?: string; name?: string; address?: string; city?: string; postalCode?: string; latitude?: number | null; longitude?: number | null } | null;
   status: string;
   submittedAt: string;
   paymentStatus?: string | null;
@@ -211,6 +212,7 @@ export class ManufacturerPurchaseOrderService {
       manufacturerName: this.auth.user()?.organization.name?.trim() || 'Manufacturer',
       destinationHub: row.destinationWarehouseId?.trim() || 'Destination unavailable from purchase-order API',
       destinationWarehouseId: row.destinationWarehouseId?.trim() || undefined,
+      destinationWarehouse: row.destinationWarehouse ?? undefined,
       issueDate: row.submittedAt,
       status,
       purchaseOrderNumber: row.purchaseOrderNumber,

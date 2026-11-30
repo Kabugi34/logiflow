@@ -23,6 +23,11 @@ interface TripDto {
   itemsOnBoard?: unknown[];
   [key: string]: unknown;
 }
+export interface ManufacturerTripDraft {
+  tripType: 'DELIVERY';
+  origin: { name: string; address: string; latitude: number; longitude: number };
+  stops: Array<{ sequence: number; location: { name: string; address: string; latitude: number; longitude: number }; orderId: string }>;
+}
 interface ApiPage<T> { content?: T[]; }
 
 @Injectable({ providedIn: 'root' })
@@ -101,6 +106,9 @@ export class ManufacturerLogisticsService {
 
   assignResources(tripId: string, driverId: string, vehicleId: string): Observable<TripDto> {
     return this.http.patch<TripDto>(API_ENDPOINTS.manufacturer.tripAssignment(tripId), { driverId, vehicleId });
+  }
+  createTrip(draft: ManufacturerTripDraft): Observable<TripDto> {
+    return this.http.post<TripDto>(API_ENDPOINTS.manufacturer.trips, draft);
   }
   dispatch(tripId: string): Observable<TripDto> {
     return this.http.post<TripDto>(API_ENDPOINTS.manufacturer.tripDispatch(tripId), {});

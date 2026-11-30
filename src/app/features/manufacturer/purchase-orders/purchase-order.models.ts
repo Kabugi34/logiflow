@@ -43,6 +43,15 @@ export interface ManufacturerPurchaseOrder {
   manufacturerName: string;
   destinationHub: string;
   destinationWarehouseId?: string;
+  destinationWarehouse?: {
+    id?: string;
+    name?: string;
+    address?: string;
+    city?: string;
+    postalCode?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+  };
   issueDate: string;
   status: PurchaseOrderStatus;
   purchaseOrderNumber?: string;

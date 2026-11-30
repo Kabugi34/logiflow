@@ -25,6 +25,11 @@ export class DriverDirectoryComponent {
   private fleet = inject(ManufacturerFleetService);
   private fb = inject(FormBuilder);
   protected drivers = this.fleet.drivers;
+  protected assignedVehicle(driverId: string) {
+    const driver = this.fleet.findDriver(driverId);
+    return (driver?.vehicleId ? this.fleet.findVehicle(driver.vehicleId) : undefined)
+      ?? this.fleet.getVehicleForDriver(driverId);
+  }
   protected search = signal('');
   protected filter = signal<DriverAccountStatus | 'ALL'>('ALL');
   protected notice = signal('');
