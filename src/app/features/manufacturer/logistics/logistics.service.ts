@@ -91,7 +91,9 @@ export class ManufacturerLogisticsService {
 
   findTripById(id: string): LogisticsTrip | undefined { return this.trips().find(trip => trip.id === id); }
   driversForTrip(trip: LogisticsTrip): FleetDriver[] {
-    return this.fleetService.drivers().filter(driver => driver.accountStatus === 'ACTIVE' && driver.operationalStatus === 'AVAILABLE' && !driver.currentTripId || driver.id === trip.driverId);
+    return this.fleetService.drivers().filter(driver =>
+      driver.id === trip.driverId
+      || (driver.accountStatus === 'ACTIVE' && !driver.currentTripId));
   }
   vehiclesForTrip(trip: LogisticsTrip, driverId: string): FleetVehicle[] {
     return this.fleetService.vehicles().filter(vehicle => vehicle.condition === 'READY' && (!vehicle.currentTripId || vehicle.currentTripId === trip.id) && (!vehicle.assignedDriverId || vehicle.assignedDriverId === driverId || vehicle.id === trip.vehicleId));

@@ -66,6 +66,15 @@ export class DriverDirectoryComponent {
           )),
     ),
   );
+  protected setAvailability(driver: FleetDriver, event: Event): void {
+    const status = (event.target as HTMLSelectElement).value;
+    if (status !== 'AVAILABLE' && status !== 'OFF_DUTY') return;
+    this.fleet.setOperationalStatusApi(driver.id, status).subscribe({
+      next: () => this.notice.set(`${driver.name} is ${status === 'AVAILABLE' ? 'available for a shipment' : 'off duty'}.`),
+      error: error => this.notice.set(error?.error?.message ?? 'Availability could not be updated.'),
+    });
+  }
+
   protected updateSearch(e: Event) {
     this.search.set((e.target as HTMLInputElement).value);
   }

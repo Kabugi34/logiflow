@@ -13,7 +13,7 @@
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Individual Consignments &amp; Consolidations</h1>
         <p class="mt-1 text-sm text-slate-500">
-          Create and track purchase order shipments. Driver and vehicle assignments belong to separate trips.
+          Create and track purchase order shipments. Assign an approved driver from a shipment that is ready for dispatch.
         </p>
       </div>
       <button
@@ -64,6 +64,7 @@
             <th scope="col" class="px-3 py-3">Status</th>
             <th scope="col" class="px-3 py-3">Carrier</th>
             <th scope="col" class="px-3 py-3">Receipt</th>
+            <th scope="col" class="px-3 py-3">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -96,10 +97,21 @@
               <td class="whitespace-nowrap px-3 py-3 text-slate-500">
                 {{ shipment.status === 'RECEIVED' ? 'Received' : shipment.status === 'DELIVERED' ? 'Awaiting distributor receipt' : '—' }}
               </td>
+              <td class="whitespace-nowrap px-3 py-3">
+                @if (shipment.status === 'READY_FOR_DISPATCH') {
+                  <a
+                    routerLink="/manufacturer/logistics"
+                    [queryParams]="{ shipmentId: shipment.id, purchaseOrderId: shipment.purchaseOrderId || shipment.poReference }"
+                    class="font-medium text-blue-600 hover:text-blue-700"
+                  >Assign driver</a>
+                } @else {
+                  <span class="text-slate-400">—</span>
+                }
+              </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="8" class="px-4 py-12 text-center text-sm text-slate-500">
+              <td colspan="9" class="px-4 py-12 text-center text-sm text-slate-500">
                 No shipments match this status.
               </td>
             </tr>

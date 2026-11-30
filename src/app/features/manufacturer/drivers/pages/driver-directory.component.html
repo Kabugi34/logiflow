@@ -51,7 +51,16 @@
             <td class="p-3">{{ label(d.accountStatus) }}</td>
             <td class="p-3">{{ d.operationalStatus.replace('_', ' ') }}</td>
             <td class="p-3">
-              <div class="flex gap-1"></div>
+              @if (d.accountStatus === 'ACTIVE') {
+                <select
+                  [value]="d.operationalStatus === 'AVAILABLE' ? 'AVAILABLE' : 'OFF_DUTY'"
+                  (change)="setAvailability(d, $event)"
+                  class="rounded border px-2 py-1"
+                >
+                  <option value="AVAILABLE">Available</option>
+                  <option value="OFF_DUTY">Off duty</option>
+                </select>
+              }
             </td>
           </tr>
         } @empty {
