@@ -65,7 +65,7 @@ export class ActivateAccountComponent {
 
     if (!this.email || !this.activationToken) {
       this.errorMessage.set(
-        'This activation link is incomplete. Please use the link from your LogiFlow invitation email.',
+        'This activation link is incomplete. Please use the link from your MyDistro invitation email.',
       );
       this.activationState.set('INVALID');
       return;

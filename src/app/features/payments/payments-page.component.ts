@@ -16,7 +16,9 @@ export class PaymentsPageComponent {
   private readonly auth = inject(AuthService);
   protected readonly organizationType = computed(() => this.auth.user()?.organization.type ?? null);
   protected readonly isManufacturer = computed(() => this.organizationType() === 'MANUFACTURER');
-  protected readonly orderType = signal<PaymentOrderType>('PURCHASE_ORDER');
+  protected readonly orderType = signal<PaymentOrderType>(
+    this.organizationType() === 'DISTRIBUTOR' ? 'CUSTOMER_ORDER' : 'PURCHASE_ORDER',
+  );
   protected readonly statusFilter = signal<'ALL' | PaymentTransactionStatus>('ALL');
   protected readonly statuses: { value: 'ALL' | PaymentTransactionStatus; label: string }[] = [
     { value: 'ALL', label: 'All statuses' },
@@ -37,12 +39,16 @@ export class PaymentsPageComponent {
   constructor() {
     if (this.organizationType() === 'MANUFACTURER' || this.organizationType() === 'DISTRIBUTOR') {
       this.refreshTransactions();
+      if (this.organizationType() === 'DISTRIBUTOR') this.payments.loadWallet();
     }
   }
 
   protected refreshTransactions(): void {
     const organizationType = this.organizationType();
-    if (organizationType) this.payments.refreshTransactions(this.orderType(), organizationType);
+    if (organizationType) {
+      this.payments.refreshTransactions(this.orderType(), organizationType);
+      if (organizationType === 'DISTRIBUTOR') this.payments.loadWallet();
+    }
   }
 
   protected selectOrderType(orderType: PaymentOrderType): void {

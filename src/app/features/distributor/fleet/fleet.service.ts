@@ -11,8 +11,8 @@ import {
   DriverOperationalStatus,
 } from './fleet.models';
 
-interface DriverApiRow { id: string; fullName?: string; name?: string; email?: string; phoneNumber?: string; phone?: string; licenseNumber?: string; license?: string; nationalId?: string; licenseExpiryDate?: string; accountStatus?: DriverAccountStatus; operationalStatus?: DriverOperationalStatus; baseWarehouseId?: string | null; createdAt?: string; vehicleId?: string; invitationStatus?: 'QUEUED' | 'SENT' | 'FAILED'; }
-interface VehicleApiRow { id: string; organizationId?: string | number; model?: string; type?: string; plate?: string; registrationNumber?: string; maxWeightCapacity?: number; status?: DistributorVehicle['status']; locationLabel?: string; latitude?: number; longitude?: number; }
+interface DriverApiRow { id: string; fullName?: string; name?: string; email?: string; phoneNumber?: string; phone?: string; licenseNumber?: string; license?: string; nationalId?: string; licenseExpiryDate?: string; status?: string; approvalStatus?: string; available?: boolean; accountStatus?: DriverAccountStatus; operationalStatus?: DriverOperationalStatus; baseWarehouseId?: string | null; createdAt?: string; vehicleId?: string; invitationStatus?: 'QUEUED' | 'SENT' | 'FAILED'; }
+interface VehicleApiRow { id: string; organizationId?: string | number; model?: string; type?: string; plate?: string; registrationNumber?: string; maxWeightCapacity?: number; status?: string; locationLabel?: string; latitude?: number; longitude?: number; }
 interface Page<T> { content?: T[]; }
 
 const HOME_WAREHOUSE = 'Nairobi Distribution Hub';
@@ -29,6 +29,9 @@ export class DistributorFleetService {
   readonly drivers = this.driverRecords.asReadonly();
   readonly availableVehicles = computed(() =>
     this.vehicleRecords().filter((vehicle) => vehicle.status === 'AVAILABLE'),
+  );
+  readonly assignableDrivers = computed(() =>
+    this.driverRecords().filter((driver) => driver.accountStatus === 'ACTIVE'),
   );
   readonly standbyDrivers = computed(() =>
     this.driverRecords().filter(
@@ -95,7 +98,7 @@ export class DistributorFleetService {
   }
 
   private mapVehicle(row: VehicleApiRow): DistributorVehicle {
-    return { id: row.id, model: row.model ?? row.type ?? '', plate: row.plate ?? row.registrationNumber ?? '', status: row.status ?? 'AVAILABLE', locationLabel: row.locationLabel ?? '', latitude: row.latitude ?? 0, longitude: row.longitude ?? 0 };
+    return { id: row.id, model: row.model ?? row.type ?? '', plate: row.plate ?? row.registrationNumber ?? '', status: this.vehicleStatus(row.status), locationLabel: row.locationLabel ?? '', latitude: row.latitude ?? 0, longitude: row.longitude ?? 0 };
   }
 
   refresh(): void {
@@ -107,22 +110,34 @@ export class DistributorFleetService {
     this.http.get<Page<DriverApiRow> | DriverApiRow[]>(`${API_ENDPOINTS.distributor.drivers}?size=100`).subscribe({
       next: result => {
         const rows = Array.isArray(result) ? result : result.content ?? [];
-        this.driverRecords.set(rows.map(row => ({
+        this.driverRecords.set(rows.map(row => {
+          const accountStatus: DriverAccountStatus = row.accountStatus
+            ?? (row.status === 'ACTIVE' ? 'ACTIVE' : row.status === 'SUSPENDED' ? 'SUSPENDED' : 'INVITED');
+          const operationalStatus: DriverOperationalStatus = row.operationalStatus
+            ?? (row.available ? 'AVAILABLE' : 'OFF_DUTY');
+          return {
           id: row.id, name: row.fullName ?? row.name ?? '', email: row.email ?? '', phone: row.phoneNumber ?? row.phone ?? '',
-          license: row.licenseNumber ?? row.license ?? '', nationalId: row.nationalId, licenseExpiryDate: row.licenseExpiryDate, accountStatus: row.accountStatus ?? 'INVITED',
-          operationalStatus: row.operationalStatus ?? 'OFF_DUTY', status: row.operationalStatus === 'AVAILABLE' ? 'STANDBY' : row.operationalStatus === 'ON_TRIP' ? 'ON_TRIP' : 'OFF_DUTY',
+          license: row.licenseNumber ?? row.license ?? '', nationalId: row.nationalId, licenseExpiryDate: row.licenseExpiryDate, accountStatus,
+          operationalStatus, status: operationalStatus === 'AVAILABLE' ? 'STANDBY' as const : operationalStatus === 'ON_TRIP' ? 'ON_TRIP' as const : 'OFF_DUTY' as const,
           baseWarehouseId: row.baseWarehouseId ?? null, invitationResends: 0, locationLabel: '', createdAt: row.createdAt ?? '', vehicleId: row.vehicleId
-        })));
+        }; }));
         done();
       }, error: () => { this.error.set('Driver directory API is unavailable.'); done(); }
     });
     this.http.get<Page<VehicleApiRow> | VehicleApiRow[]>(`${API_ENDPOINTS.distributor.vehicles}?size=100`).subscribe({
       next: result => {
         const rows = Array.isArray(result) ? result : result.content ?? [];
-        this.vehicleRecords.set(this.tenantVehicles(rows).map(row => ({ id: row.id, model: row.model ?? row.type ?? '', plate: row.plate ?? row.registrationNumber ?? '', status: row.status ?? 'AVAILABLE', locationLabel: row.locationLabel ?? '', latitude: row.latitude ?? 0, longitude: row.longitude ?? 0 })));
+        this.vehicleRecords.set(this.tenantVehicles(rows).map(row => ({ id: row.id, model: row.model ?? row.type ?? '', plate: row.plate ?? row.registrationNumber ?? '', status: this.vehicleStatus(row.status), locationLabel: row.locationLabel ?? '', latitude: row.latitude ?? 0, longitude: row.longitude ?? 0 })));
         done();
       }, error: () => { this.error.set('Vehicle directory API is unavailable.'); done(); }
     });
+  }
+
+  private vehicleStatus(status: string | undefined): DistributorVehicle['status'] {
+    if (status === 'ON_TRIP') return 'ON_TRIP';
+    if (status === 'MAINTENANCE') return 'MAINTENANCE';
+    if (status === 'INACTIVE' || status === 'OUT_OF_SERVICE') return 'OUT_OF_SERVICE';
+    return 'AVAILABLE';
   }
 
   private tenantVehicles(rows: VehicleApiRow[]): VehicleApiRow[] {
