@@ -50,12 +50,12 @@ export class DistributorLogisticsComponent {
     type: ['DELIVERY' as 'DELIVERY' | 'RESTOCK', Validators.required],
     originName: ['', [trimmedRequired, Validators.maxLength(100)]],
     originAddress: ['', [trimmedRequired, Validators.maxLength(200)]],
-    originLat: [-1.2864, [Validators.required, Validators.min(-90), Validators.max(90)]],
-    originLng: [36.8172, [Validators.required, Validators.min(-180), Validators.max(180)]],
+    originLat: [null as number | null, [Validators.min(-90), Validators.max(90)]],
+    originLng: [null as number | null, [Validators.min(-180), Validators.max(180)]],
     destinationName: ['', [trimmedRequired, Validators.maxLength(100)]],
     destinationAddress: ['', [trimmedRequired, Validators.maxLength(200)]],
-    destinationLat: [-1.2864, [Validators.required, Validators.min(-90), Validators.max(90)]],
-    destinationLng: [36.8172, [Validators.required, Validators.min(-180), Validators.max(180)]],
+    destinationLat: [null as number | null, [Validators.min(-90), Validators.max(90)]],
+    destinationLng: [null as number | null, [Validators.min(-180), Validators.max(180)]],
     scheduledStartLabel: ['', Validators.pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/)],
     contactName: ['', [personName, Validators.maxLength(80)]],
     contactPhone: ['', [internationalPhone, Validators.maxLength(32)]],
@@ -67,11 +67,13 @@ export class DistributorLogisticsComponent {
   protected readonly selectedTripRoute = computed(() => {
     const trip = this.selectedTrip();
     if (!trip) return [];
-    const route = [trip.origin, ...trip.stops.map((stop) => stop.location)].map((point) => ({
-      latitude: point.latitude,
-      longitude: point.longitude,
-      label: point.name,
-    }));
+    const route = [trip.origin, ...trip.stops.map((stop) => stop.location)]
+      .filter((point) => point.latitude != null && point.longitude != null)
+      .map((point) => ({
+        latitude: point.latitude as number,
+        longitude: point.longitude as number,
+        label: point.name,
+      }));
     const latest = this.selectedTripPings().at(-1);
     return latest
       ? [...route, { latitude: latest.lat, longitude: latest.lng, label: 'Live location' }]
@@ -206,6 +208,10 @@ export class DistributorLogisticsComponent {
       });
   }
 
+  private pin(value: number | null): number | null {
+    return value == null || Number.isNaN(Number(value)) ? null : Number(value);
+  }
+
   protected createTrip(): void {
     if (this.pendingTripAction()) return;
     if (this.tripForm.invalid) {
@@ -225,8 +231,8 @@ export class DistributorLogisticsComponent {
         origin: {
           name: value.originName,
           address: value.originAddress,
-          latitude: value.originLat,
-          longitude: value.originLng,
+          latitude: this.pin(value.originLat),
+          longitude: this.pin(value.originLng),
         },
         scheduledStartLabel: value.scheduledStartLabel || undefined,
         stops: [
@@ -235,8 +241,8 @@ export class DistributorLogisticsComponent {
             location: {
               name: value.destinationName,
               address: value.destinationAddress,
-              latitude: value.destinationLat,
-              longitude: value.destinationLng,
+              latitude: this.pin(value.destinationLat),
+              longitude: this.pin(value.destinationLng),
             },
             contactName: value.contactName || undefined,
             contactPhone: value.contactPhone || undefined,

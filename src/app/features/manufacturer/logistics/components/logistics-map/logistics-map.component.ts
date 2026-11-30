@@ -33,8 +33,8 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
       if (route.length > 1) {
         Leaflet.polyline(route, { color: routeColor, weight: trip.id === this.selectedTripId() ? 4 : 2.5, opacity: 0.82 }).addTo(this.map);
       }
-      const currentIndex = trip.status === 'DELIVERED' ? route.length - 1 : Math.max(0, Math.floor((route.length - 1) * 0.58));
-      const marker = Leaflet.circleMarker(route[currentIndex], {
+      const markerPoint = route[0];
+      const marker = Leaflet.circleMarker(markerPoint, {
         radius: trip.id === this.selectedTripId() ? 7 : 5,
         color: '#ffffff',
         weight: 2,
@@ -43,18 +43,6 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
       }).bindPopup(`<strong>${trip.driver}</strong><br>${trip.id}<br>${trip.currentLocation}`);
       marker.on('click', () => this.selectTrip.emit(trip.id));
       marker.addTo(this.map);
-    }
-
-    const hubs = [
-      { point: [-1.286389, 36.817223] as Leaflet.LatLngTuple, label: 'Nairobi Hub' },
-      { point: [-4.043477, 39.668206] as Leaflet.LatLngTuple, label: 'Mombasa Hub' },
-      { point: [-0.091702, 34.767956] as Leaflet.LatLngTuple, label: 'Kisumu Hub' },
-      { point: [-0.303099, 36.080025] as Leaflet.LatLngTuple, label: 'Nakuru Hub' }
-    ];
-    for (const hub of hubs) {
-      Leaflet.circleMarker(hub.point, { radius: 4, color: '#ffffff', weight: 1.5, fillColor: '#64748b', fillOpacity: 1 })
-        .bindTooltip(hub.label)
-        .addTo(this.map);
     }
 
     this.map.setView(KENYA_MAP_CENTER, 7);
