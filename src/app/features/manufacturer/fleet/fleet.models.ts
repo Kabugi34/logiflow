@@ -36,6 +36,7 @@ export interface FleetDriver {
   deliveriesCompleted: number;
   deliveriesPending: number;
   recentActivity: DriverActivity[];
+  avatarUrl?: string;
 }
 
 export interface FleetVehicle {

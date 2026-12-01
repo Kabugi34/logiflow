@@ -1,3 +1,4 @@
+import { AuthenticatedImageComponent } from '../../../../shared/authenticated-image.component';
 import { FormValidationSummaryComponent } from '../../../../shared/forms/form-validation-summary.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -20,7 +21,7 @@ type DriverAction = 'APPROVE' | 'REJECT' | 'RESEND' | 'REVOKE' | 'SUSPEND' | 'RE
 @Component({
   selector: 'app-distributor-driver-directory',
   standalone: true,
-  imports: [FormValidationSummaryComponent, ReactiveFormsModule],
+  imports: [AuthenticatedImageComponent, FormValidationSummaryComponent, ReactiveFormsModule],
   templateUrl: './driver-directory.component.html',
 })
 export class DriverDirectoryComponent {
@@ -38,6 +39,7 @@ export class DriverDirectoryComponent {
   protected readonly formError = signal('');
   protected readonly notice = signal('');
   protected readonly saving = signal(false);
+  protected readonly photoMessage = signal('');
   protected readonly confirmation = signal<{
     driver: DistributorDriver;
     action: DriverAction;
@@ -59,6 +61,22 @@ export class DriverDirectoryComponent {
         (state === 'ALL' || d.accountStatus === state),
     );
   });
+  protected choosePhoto(driver: DistributorDriver, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      this.photoMessage.set('Choose a PNG, JPEG, or WebP image up to 5 MB.');
+      return;
+    }
+    this.photoMessage.set('');
+    this.fleet.uploadDriverAvatar(driver.id, file).subscribe({
+      next: () => this.photoMessage.set('Driver photo saved.'),
+      error: () => this.photoMessage.set('The photo could not be saved.')
+    });
+  }
+
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [trimmedRequired, personName, Validators.maxLength(80)]],
     email: ['', [trimmedRequired, Validators.email, Validators.maxLength(120)]],
