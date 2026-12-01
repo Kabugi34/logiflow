@@ -34,4 +34,5 @@ export interface DistributorDriver {
   createdAt: string;
   vehicleId?: string;
   currentOrderId?: string;
+  avatarUrl?: string;
 }

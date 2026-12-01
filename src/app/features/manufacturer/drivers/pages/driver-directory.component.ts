@@ -1,3 +1,4 @@
+import { AuthenticatedImageComponent } from '../../../../shared/authenticated-image.component';
 import { FormValidationSummaryComponent } from '../../../../shared/forms/form-validation-summary.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -19,7 +20,7 @@ type Action = 'APPROVE' | 'REJECT' | 'RESEND' | 'REVOKE' | 'SUSPEND' | 'REACTIVA
 @Component({
   selector: 'app-driver-directory',
   standalone: true,
-  imports: [FormValidationSummaryComponent, ReactiveFormsModule],
+  imports: [AuthenticatedImageComponent, FormValidationSummaryComponent, ReactiveFormsModule],
   templateUrl: './driver-directory.component.html',
 })
 export class DriverDirectoryComponent {
@@ -36,6 +37,7 @@ export class DriverDirectoryComponent {
   protected search = signal('');
   protected filter = signal<DriverAccountStatus | 'ALL'>('ALL');
   protected notice = signal('');
+  protected photoDriverId = signal('');
   protected saving = signal(false);
   protected showForm = signal(false);
   protected selected = signal('');
@@ -110,6 +112,22 @@ export class DriverDirectoryComponent {
         : error?.error?.message ?? 'The driver could not be added. Check the list before trying again.')
     });
   }
+  protected choosePhoto(driver: FleetDriver, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      this.notice.set('Choose a PNG, JPEG, or WebP image up to 5 MB.');
+      return;
+    }
+    this.photoDriverId.set(driver.id);
+    this.fleet.uploadDriverAvatar(driver.id, file).pipe(finalize(() => this.photoDriverId.set(''))).subscribe({
+      next: () => this.notice.set('Driver photo saved.'),
+      error: () => this.notice.set('The photo could not be saved.')
+    });
+  }
+
   protected ask(driver: FleetDriver, action: Action) {
     this.confirm.set({ driver, action });
   }

@@ -11,7 +11,7 @@ import {
   DriverOperationalStatus,
 } from './fleet.models';
 
-interface DriverApiRow { id: string; fullName?: string; name?: string; email?: string; phoneNumber?: string; phone?: string; licenseNumber?: string; license?: string; nationalId?: string; licenseExpiryDate?: string; status?: string; approvalStatus?: string; available?: boolean; accountStatus?: DriverAccountStatus; operationalStatus?: DriverOperationalStatus; baseWarehouseId?: string | null; createdAt?: string; vehicleId?: string; invitationStatus?: 'QUEUED' | 'SENT' | 'FAILED'; }
+interface DriverApiRow { id: string; fullName?: string; name?: string; email?: string; phoneNumber?: string; phone?: string; licenseNumber?: string; license?: string; nationalId?: string; licenseExpiryDate?: string; status?: string; approvalStatus?: string; available?: boolean; accountStatus?: DriverAccountStatus; operationalStatus?: DriverOperationalStatus; baseWarehouseId?: string | null; createdAt?: string; vehicleId?: string; invitationStatus?: 'QUEUED' | 'SENT' | 'FAILED'; avatarUrl?: string; }
 interface VehicleApiRow { id: string; organizationId?: string | number; model?: string; type?: string; plate?: string; registrationNumber?: string; maxWeightCapacity?: number; status?: string; locationLabel?: string; latitude?: number; longitude?: number; }
 interface Page<T> { content?: T[]; }
 
@@ -94,7 +94,16 @@ export class DistributorFleetService {
     return { id: row.id, name: row.fullName ?? row.name ?? '', email: row.email ?? '', phone: row.phoneNumber ?? row.phone ?? '',
       license: row.licenseNumber ?? row.license ?? '', nationalId: row.nationalId, licenseExpiryDate: row.licenseExpiryDate, accountStatus: row.accountStatus ?? 'INVITED', operationalStatus,
       status: operationalStatus === 'AVAILABLE' ? 'STANDBY' : operationalStatus === 'ON_TRIP' ? 'ON_TRIP' : 'OFF_DUTY',
-      baseWarehouseId: row.baseWarehouseId ?? null, invitationResends: 0, invitationStatus: row.invitationStatus, locationLabel: '', createdAt: row.createdAt ?? '', vehicleId: row.vehicleId };
+      baseWarehouseId: row.baseWarehouseId ?? null, invitationResends: 0, invitationStatus: row.invitationStatus, locationLabel: '', createdAt: row.createdAt ?? '', vehicleId: row.vehicleId, avatarUrl: row.avatarUrl };
+  }
+
+  uploadDriverAvatar(id: string, file: File): Observable<string | null> {
+    const body = new FormData();
+    body.append('avatar', file);
+    return this.http.post<{ avatarUrl?: string | null }>(`${API_ENDPOINTS.distributor.drivers}/${id}/avatar`, body).pipe(
+      map(response => response.avatarUrl ?? null),
+      tap(avatarUrl => this.driverRecords.update(rows => rows.map(row => row.id === id ? { ...row, avatarUrl: avatarUrl ?? row.avatarUrl } : row)))
+    );
   }
 
   private mapVehicle(row: VehicleApiRow): DistributorVehicle {
@@ -119,7 +128,7 @@ export class DistributorFleetService {
           id: row.id, name: row.fullName ?? row.name ?? '', email: row.email ?? '', phone: row.phoneNumber ?? row.phone ?? '',
           license: row.licenseNumber ?? row.license ?? '', nationalId: row.nationalId, licenseExpiryDate: row.licenseExpiryDate, accountStatus,
           operationalStatus, status: operationalStatus === 'AVAILABLE' ? 'STANDBY' as const : operationalStatus === 'ON_TRIP' ? 'ON_TRIP' as const : 'OFF_DUTY' as const,
-          baseWarehouseId: row.baseWarehouseId ?? null, invitationResends: 0, locationLabel: '', createdAt: row.createdAt ?? '', vehicleId: row.vehicleId
+          baseWarehouseId: row.baseWarehouseId ?? null, invitationResends: 0, locationLabel: '', createdAt: row.createdAt ?? '', vehicleId: row.vehicleId, avatarUrl: row.avatarUrl
         }; }));
         done();
       }, error: () => { this.error.set('Driver directory API is unavailable.'); done(); }
