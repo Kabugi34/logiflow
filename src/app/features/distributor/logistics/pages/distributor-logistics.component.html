@@ -346,7 +346,7 @@
                     <button
                       type="button"
                       (click)="selectedTripId.set(trip.id); dispatchSelectedTrip()"
-                      [disabled]="!trip.driverId || !trip.vehicleId || !!pendingTripAction()"
+                      [disabled]="!trip.driverId || (!trip.vehicleId && fleetService.assignableDrivers().length > 0) || !!pendingTripAction()"
                       class="text-blue-600 disabled:cursor-wait disabled:opacity-50"
                     >
                       {{ pendingTripAction() === trip.id ? 'Updating…' : 'Start' }}
@@ -376,26 +376,56 @@
             />
           </div>
           <div class="mt-3 flex flex-wrap items-center gap-2">
-            <label class="sr-only" for="trip-rider">Assign driver</label
-            ><select
-              id="trip-rider"
-              [value]="selectedRiderId()"
-              (change)="selectedRiderId.set($any($event.target).value)"
-              class="h-8 rounded border px-2 text-xs"
-            >
-              <option value="">Choose an available driver</option>
-              @for (driver of fleetService.assignableDrivers(); track driver.id) {
-                <option [value]="driver.id">{{ driver.name }} · {{ driver.phone }}</option>
-              }</select
-            ><select aria-label="Assign available vehicle" [value]="selectedVehicleId()" (change)="selectedVehicleId.set($any($event.target).value)" class="h-8 rounded border px-2 text-xs"><option value="">Choose available vehicle</option>@for (vehicle of fleetService.availableVehicles(); track vehicle.id) { <option [value]="vehicle.id">{{ vehicle.plate }} · {{ vehicle.model }}</option> }</select><button
+            @if (fleetService.assignableDrivers().length) {
+              <label class="sr-only" for="trip-rider">Assign driver</label>
+              <select
+                id="trip-rider"
+                [value]="selectedRiderId()"
+                (change)="selectedRiderId.set($any($event.target).value)"
+                class="h-8 rounded border px-2 text-xs"
+              >
+                <option value="">Choose an available driver</option>
+                @for (driver of fleetService.assignableDrivers(); track driver.id) {
+                  <option [value]="driver.id">{{ driver.name }} · {{ driver.phone }}</option>
+                }
+              </select>
+              <select aria-label="Assign available vehicle" [value]="selectedVehicleId()" (change)="selectedVehicleId.set($any($event.target).value)" class="h-8 rounded border px-2 text-xs">
+                <option value="">Choose available vehicle</option>
+                @for (vehicle of fleetService.availableVehicles(); track vehicle.id) {
+                  <option [value]="vehicle.id">{{ vehicle.plate }} · {{ vehicle.model }}</option>
+                }
+              </select>
+            } @else {
+              <label class="sr-only" for="trip-rider">Hire a MyDistro driver</label>
+              <select
+                id="trip-rider"
+                [value]="selectedRiderId()"
+                (change)="selectedRiderId.set($any($event.target).value)"
+                class="h-8 rounded border px-2 text-xs"
+              >
+                <option value="">Hire a MyDistro driver</option>
+                @for (driver of fleetService.platformDrivers(); track driver.id) {
+                  <option [value]="driver.id">{{ driver.name }} · {{ driver.phone }}</option>
+                }
+              </select>
+            }
+            <button
               type="button"
               (click)="assignSelectedDriver()"
               [disabled]="trip.status === 'COMPLETED' || trip.status === 'CANCELLED' || !!pendingTripAction()"
               class="h-8 rounded bg-blue-600 px-3 text-xs text-white disabled:opacity-50"
             >
-              {{ pendingTripAction() === 'assign' ? 'Assigning…' : 'Assign driver' }}
+              {{ pendingTripAction() === 'assign' ? 'Saving…' : (fleetService.assignableDrivers().length ? 'Assign driver' : 'Hire driver') }}
             </button>
-            @if (trip.status === 'SCHEDULED' && trip.driverId && trip.vehicleId) { <button type="button" (click)="dispatchSelectedTrip()" [disabled]="!!pendingTripAction()" class="h-8 rounded border border-blue-200 px-3 text-xs text-blue-700">{{ pendingTripAction() === 'dispatch' ? 'Dispatching…' : 'Dispatch trip' }}</button> }
+            @if (trip.status === 'SCHEDULED' && trip.driverId && (trip.vehicleId || !fleetService.assignableDrivers().length)) { <button type="button" (click)="dispatchSelectedTrip()" [disabled]="!!pendingTripAction()" class="h-8 rounded border border-blue-200 px-3 text-xs text-blue-700">{{ pendingTripAction() === 'dispatch' ? 'Dispatching…' : 'Dispatch trip' }}</button> }
+            @if (!fleetService.assignableDrivers().length) {
+              <p class="w-full text-xs text-slate-500">
+                No drivers belong to this distributor. A hired MyDistro driver collects from the warehouse, and the delivery fee stays in the MyDistro wallet.
+              </p>
+            }
+            @if (trip.driverName) {
+              <p class="w-full text-xs text-emerald-700">Driver {{ trip.driverName }} is on this trip.</p>
+            }
           </div>
             @if (trip.vehicleRegistration || trip.vehicleId) {
               <p class="w-full text-xs text-emerald-700">

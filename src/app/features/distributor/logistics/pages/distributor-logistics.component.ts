@@ -305,8 +305,13 @@ export class DistributorLogisticsComponent {
     const tripId = this.selectedTripId();
     const driverId = this.selectedRiderId();
     const vehicleId = this.selectedVehicleId();
-    if (!tripId || !driverId || !vehicleId) {
-      this.assignmentMessage.set('Select a trip, an available driver, and an available vehicle.');
+    const hiring = this.fleetService.assignableDrivers().length === 0;
+    if (!tripId || !driverId || (!hiring && !vehicleId)) {
+      this.assignmentMessage.set(
+        hiring
+          ? 'Choose a MyDistro driver to hire.'
+          : 'Select a trip, an available driver, and an available vehicle.',
+      );
       return;
     }
     this.pendingTripAction.set('assign');
@@ -316,7 +321,11 @@ export class DistributorLogisticsComponent {
       .subscribe({
         next: () => {
           this.tripService.refresh();
-          this.assignmentMessage.set('Driver and vehicle assignment updated.');
+          this.assignmentMessage.set(
+            this.fleetService.assignableDrivers().length === 0
+              ? 'MyDistro driver hired. The delivery fee stays with MyDistro.'
+              : 'Driver and vehicle assignment updated.',
+          );
         },
         error: (error) =>
           this.assignmentMessage.set(
@@ -328,8 +337,13 @@ export class DistributorLogisticsComponent {
   protected dispatchSelectedTrip(): void {
     const tripId = this.selectedTripId();
     const trip = this.tripService.findById(tripId);
-    if (!tripId || !trip?.driverId || !trip.vehicleId || this.pendingTripAction()) {
-      this.assignmentMessage.set('Assign an available driver and vehicle before dispatch.');
+    const ownDrivers = this.fleetService.assignableDrivers().length > 0;
+    if (!tripId || !trip?.driverId || (ownDrivers && !trip.vehicleId) || this.pendingTripAction()) {
+      this.assignmentMessage.set(
+        ownDrivers
+          ? 'Assign an available driver and vehicle before dispatch.'
+          : 'Hire a MyDistro driver before dispatch.',
+      );
       return;
     }
     if (

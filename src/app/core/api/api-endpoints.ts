@@ -142,6 +142,7 @@ export const API_ENDPOINTS = {
     warehouses: `${API_CONFIG.baseUrl}/warehouses`,
     warehouse: (id: string) => `${API_CONFIG.baseUrl}/warehouses/${encodeURIComponent(id)}`,
     drivers: `${API_CONFIG.baseUrl}/drivers`,
+    platformDrivers: `${API_CONFIG.baseUrl}/drivers/platform`,
     driverInvitations: `${API_CONFIG.baseUrl}/drivers/invitations`,
     driver: (id: string) => `${API_CONFIG.baseUrl}/drivers/${encodeURIComponent(id)}`,
     driverInvitationResend: (id: string) =>
