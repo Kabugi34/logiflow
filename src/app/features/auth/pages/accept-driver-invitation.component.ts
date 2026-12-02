@@ -11,7 +11,7 @@ import { BrandLogoComponent } from '../../../shared/brand-logo.component';
 import { FormValidationSummaryComponent } from '../../../shared/forms/form-validation-summary.component';
 import { LoadingIndicatorComponent } from '../../../shared/loading/loading-indicator.component';
 
-type InvitationState = 'LOADING' | 'READY' | 'INVALID' | 'EXPIRED' | 'USED' | 'ERROR' | 'OTP' | 'VERIFIED';
+type InvitationState = 'LOADING' | 'READY' | 'INVALID' | 'EXPIRED' | 'USED' | 'ERROR' | 'OTP' | 'VERIFIED' | 'READY_TO_SIGN_IN';
 
 @Component({
   selector: 'app-accept-driver-invitation',
@@ -90,11 +90,18 @@ export class AcceptDriverInvitationComponent {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
-          this.otpForm.reset();
+          if (this.details()?.role === 'DRIVER') {
+            this.otpForm.reset();
+            this.statusMessage.set(
+              'Invitation accepted. Complete phone verification with the 6-digit code, or request a new code below.',
+            );
+            this.state.set('OTP');
+            return;
+          }
           this.statusMessage.set(
-            'Invitation accepted. Complete phone verification with the 6-digit code, or request a new code below.',
+            'The account is ready. Sign in with the email on this invitation and the password you just chose.',
           );
-          this.state.set('OTP');
+          this.state.set('READY_TO_SIGN_IN');
         },
         error: (error) => {
           this.errorMessage.set(this.acceptanceError(error));
