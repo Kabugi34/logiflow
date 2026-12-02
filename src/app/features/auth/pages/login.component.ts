@@ -88,10 +88,17 @@ export class LoginComponent {
         }
       },
       error: (error) => {
+        const apiMessage =
+          error instanceof HttpErrorResponse &&
+          typeof error.error === 'object' &&
+          error.error !== null &&
+          typeof error.error.message === 'string'
+            ? error.error.message
+            : '';
         this.errorMessage.set(
           error instanceof HttpErrorResponse && error.status === 401
             ? 'Incorrect email or password.'
-            : 'Unable to sign in. Please try again.',
+            : apiMessage || 'Unable to sign in. Please try again.',
         );
       },
     });

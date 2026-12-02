@@ -67,6 +67,8 @@ export class RequestAccessComponent {
     phoneCountry: ['Kenya', Validators.required],
     phoneSubscriber: ['', [trimmedRequired, Validators.pattern(/^[0-9\s().-]{6,18}$/)]],
     phoneNumber: ['', [trimmedRequired, internationalPhone, Validators.maxLength(32)]],
+    password: ['', [Validators.required, Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,72}$/)]],
+    confirmPassword: ['', [Validators.required]],
     incorporationCertificate: [null as File | null, this.documentValidator],
     taxCertificate: [null as File | null, this.documentValidator],
     authorizedRepresentative: [false, Validators.requiredTrue],
@@ -114,6 +116,9 @@ export class RequestAccessComponent {
     this.duplicateContactEmail.set(false);
     this.duplicateOrganizationEmail.set(false);
 
+    if (this.form.controls.password.value !== this.form.controls.confirmPassword.value) {
+      this.form.controls.confirmPassword.setErrors({ mismatch: true });
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       for (const field of ['incorporationCertificate', 'taxCertificate'] as const) {
@@ -135,7 +140,7 @@ export class RequestAccessComponent {
     this.authService.requestAccess(payload).pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
       next: () => {
         this.successMessage.set(
-          `Your request has been submitted for review. If approved, the invitation link will be sent to ${this.submittedEmail()}.`,
+          `Your registration is waiting for a super admin to approve ${this.submittedEmail()}. You cannot upload products or sell until then.`,
         );
         this.submitted.set(true);
       },
