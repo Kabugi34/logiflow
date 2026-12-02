@@ -33,6 +33,8 @@ export class DistributorFleetService {
   readonly assignableDrivers = computed(() =>
     this.driverRecords().filter((driver) => driver.accountStatus === 'ACTIVE'),
   );
+  private readonly platformDriverRecords = signal<{ id: string; name: string; phone: string }[]>([]);
+  readonly platformDrivers = this.platformDriverRecords.asReadonly();
   readonly standbyDrivers = computed(() =>
     this.driverRecords().filter(
       (driver) => driver.accountStatus === 'ACTIVE' && driver.operationalStatus === 'AVAILABLE',
@@ -115,7 +117,7 @@ export class DistributorFleetService {
     this.vehicleRecords.set([]);
     this.loading.set(true);
     let completed = 0;
-    const done = () => { completed++; if (completed === 2) this.loading.set(false); };
+    const done = () => { completed++; if (completed === 3) this.loading.set(false); };
     this.http.get<Page<DriverApiRow> | DriverApiRow[]>(`${API_ENDPOINTS.distributor.drivers}?size=100`).subscribe({
       next: result => {
         const rows = Array.isArray(result) ? result : result.content ?? [];
@@ -138,7 +140,18 @@ export class DistributorFleetService {
         const rows = Array.isArray(result) ? result : result.content ?? [];
         this.vehicleRecords.set(this.tenantVehicles(rows).map(row => ({ id: row.id, model: row.model ?? row.type ?? '', plate: row.plate ?? row.registrationNumber ?? '', status: this.vehicleStatus(row.status), locationLabel: row.locationLabel ?? '', latitude: row.latitude ?? 0, longitude: row.longitude ?? 0 })));
         done();
-      }, error: () => { this.error.set('Vehicle directory API is unavailable.'); done(); }
+      },       error: () => { this.error.set('Vehicle directory API is unavailable.'); done(); }
+    });
+    this.http.get<{ id: string; fullName?: string; phoneNumber?: string }[]>(API_ENDPOINTS.distributor.platformDrivers).subscribe({
+      next: rows => {
+        this.platformDriverRecords.set((rows ?? []).map(row => ({
+          id: row.id,
+          name: row.fullName ?? 'MyDistro driver',
+          phone: row.phoneNumber ?? '',
+        })));
+        done();
+      },
+      error: () => { this.platformDriverRecords.set([]); done(); }
     });
   }
 
