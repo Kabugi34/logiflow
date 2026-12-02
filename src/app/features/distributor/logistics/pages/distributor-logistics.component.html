@@ -478,7 +478,20 @@
         }
         <div class="grid gap-3 sm:grid-cols-2">
           <fieldset class="space-y-2 rounded border p-3">
-            <legend class="px-1 text-xs font-semibold">Origin</legend>
+            <legend class="px-1 text-xs font-semibold">Pickup</legend>
+            <label class="block space-y-1">
+              <span class="text-xs">Choose a place</span>
+              <select
+                class="h-9 w-full rounded border px-2 text-xs"
+                [value]="pickupPlaceId()"
+                (change)="usePlace('origin', $any($event.target).value)"
+              >
+                <option value="">Choose a pickup</option>
+                @for (place of places; track place.id) {
+                  <option [value]="place.id">{{ place.name }}</option>
+                }
+              </select>
+            </label>
             <input
               formControlName="originName"
               placeholder="Location name"
@@ -488,22 +501,22 @@
               placeholder="Street address"
               class="h-9 w-full rounded border px-2 text-xs"
             />
-            <div class="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                formControlName="originLat"
-                aria-label="Origin latitude"
-                class="h-9 w-full rounded border px-2 text-xs"
-              /><input
-                type="number"
-                formControlName="originLng"
-                aria-label="Origin longitude"
-                class="h-9 w-full rounded border px-2 text-xs"
-              />
-            </div>
           </fieldset>
           <fieldset class="space-y-2 rounded border p-3">
-            <legend class="px-1 text-xs font-semibold">First stop</legend>
+            <legend class="px-1 text-xs font-semibold">Drop-off</legend>
+            <label class="block space-y-1">
+              <span class="text-xs">Choose a place</span>
+              <select
+                class="h-9 w-full rounded border px-2 text-xs"
+                [value]="dropoffPlaceId()"
+                (change)="usePlace('destination', $any($event.target).value)"
+              >
+                <option value="">Choose a drop-off</option>
+                @for (place of places; track place.id) {
+                  <option [value]="place.id">{{ place.name }}</option>
+                }
+              </select>
+            </label>
             <input
               formControlName="destinationName"
               placeholder="Destination name"
@@ -513,21 +526,11 @@
               placeholder="Street address"
               class="h-9 w-full rounded border px-2 text-xs"
             />
-            <div class="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                formControlName="destinationLat"
-                aria-label="Destination latitude"
-                class="h-9 w-full rounded border px-2 text-xs"
-              /><input
-                type="number"
-                formControlName="destinationLng"
-                aria-label="Destination longitude"
-                class="h-9 w-full rounded border px-2 text-xs"
-              />
-            </div>
           </fieldset>
         </div>
+        <p class="text-xs text-slate-500">
+          Choose the nearest pickup and drop-off. The map pin is saved from that place, so coordinates are not typed in.
+        </p>
         <div class="grid gap-3 sm:grid-cols-3">
           <label class="block space-y-1"
             ><span class="text-xs">Scheduled start</span
