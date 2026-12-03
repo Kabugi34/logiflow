@@ -26,6 +26,7 @@ export class LogisticsOverviewComponent {
   protected readonly warehouses = inject(ManufacturerWarehouseService);
   protected readonly createOpen = signal(false);
   protected readonly destinationId = signal('');
+  protected readonly destinationAddressInput = signal('');
   protected readonly createBusy = signal(false);
   protected readonly createMessage = signal('');
   protected readonly readyGroups = computed(() => {
@@ -61,9 +62,29 @@ export class LogisticsOverviewComponent {
     const shipmentOrderId = this.shipmentContext().get('purchaseOrderId');
     const order = shipmentOrderId ? this.orders.findById(shipmentOrderId) : undefined;
     const matchingGroup = this.readyGroups().find(group => group.destinationId === order?.destinationWarehouseId);
-    this.destinationId.set(matchingGroup?.key ?? this.readyGroups()[0]?.key ?? '');
+    const initialGroup = matchingGroup ?? this.readyGroups()[0];
+    this.destinationId.set(initialGroup?.key ?? '');
+    const initialOrder = initialGroup?.orders[0];
+    const initialWarehouse = initialGroup ? this.warehouses.findById(initialGroup.destinationId) : undefined;
+    this.destinationAddressInput.set([
+      initialWarehouse?.address ?? initialOrder?.destinationWarehouse?.address,
+      initialWarehouse?.city ?? initialOrder?.destinationWarehouse?.city,
+      initialWarehouse?.postalCode ?? initialOrder?.destinationWarehouse?.postalCode,
+    ].filter(Boolean).join(', '));
     this.createMessage.set('');
     this.createOpen.set(true);
+  }
+
+  protected selectDestination(key: string): void {
+    this.destinationId.set(key);
+    const group = this.readyGroups().find(item => item.key === key);
+    const order = group?.orders[0];
+    const warehouse = group ? this.warehouses.findById(group.destinationId) : undefined;
+    this.destinationAddressInput.set([
+      warehouse?.address ?? order?.destinationWarehouse?.address,
+      warehouse?.city ?? order?.destinationWarehouse?.city,
+      warehouse?.postalCode ?? order?.destinationWarehouse?.postalCode,
+    ].filter(Boolean).join(', '));
   }
 
   protected createTrip(): void {
@@ -93,11 +114,15 @@ export class LogisticsOverviewComponent {
     const originLocation$ = origin.latitude != null && origin.longitude != null
       ? of({ latitude: origin.latitude, longitude: origin.longitude })
       : this.warehouses.geocodeAddress(originAddress);
-    const destinationAddress = [destination.address, destination.city, destination.postalCode, 'Kenya'].filter(Boolean).join(', ');
+    const destinationAddress = destination.address
+      ? [destination.address, destination.city, destination.postalCode, 'Kenya'].filter(Boolean).join(', ')
+      : [this.destinationAddressInput().trim(), 'Kenya'].filter(Boolean).join(', ');
     originLocation$.pipe(
       switchMap(originLocation => {
         if ((destination.latitude == null || destination.longitude == null) && !destination.address) {
-          return throwError(() => new Error('Origin coordinates were derived from the saved address, but destination coordinates and address are not available from the purchase-order API.'));
+          if (!this.destinationAddressInput().trim()) {
+            return throwError(() => new Error('The purchase-order API returned a destination warehouse ID but no address. Enter the delivery address to create this trip.'));
+          }
         }
         const destinationLocation$ = destination.latitude != null && destination.longitude != null
           ? of({ latitude: destination.latitude, longitude: destination.longitude })
@@ -105,7 +130,7 @@ export class LogisticsOverviewComponent {
         return destinationLocation$.pipe(switchMap(destinationLocation => this.logisticsService.createTrip({
           tripType: 'DELIVERY',
           origin: { name: origin.name, address: origin.address, ...originLocation },
-          stops: group.orders.map((order, index) => ({ sequence: index + 1, location: { name: destination.name ?? group.label, address: destination.address ?? '', ...destinationLocation }, orderId: order.id })),
+          stops: group.orders.map((order, index) => ({ sequence: index + 1, location: { name: destination.name ?? group.label, address: destination.address ?? this.destinationAddressInput().trim(), ...destinationLocation }, orderId: order.id })),
         })));
       }),
       catchError(error => {
