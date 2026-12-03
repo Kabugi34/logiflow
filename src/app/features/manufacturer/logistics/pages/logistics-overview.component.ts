@@ -114,15 +114,18 @@ export class LogisticsOverviewComponent {
     const originLocation$ = origin.latitude != null && origin.longitude != null
       ? of({ latitude: origin.latitude, longitude: origin.longitude })
       : this.warehouses.geocodeAddress(originAddress);
-    const destinationAddress = destination.address
-      ? [destination.address, destination.city, destination.postalCode, 'Kenya'].filter(Boolean).join(', ')
-      : [this.destinationAddressInput().trim(), 'Kenya'].filter(Boolean).join(', ');
+    const enteredDestinationAddress = this.destinationAddressInput().trim();
+    const destinationStreetAddress = enteredDestinationAddress || destination.address?.trim() || '';
+    const destinationAddress = [
+      destinationStreetAddress,
+      enteredDestinationAddress ? '' : destination.city,
+      enteredDestinationAddress ? '' : destination.postalCode,
+      'Kenya',
+    ].filter(Boolean).join(', ');
     originLocation$.pipe(
       switchMap(originLocation => {
-        if ((destination.latitude == null || destination.longitude == null) && !destination.address) {
-          if (!this.destinationAddressInput().trim()) {
-            return throwError(() => new Error('The purchase-order API returned a destination warehouse ID but no address. Enter the delivery address to create this trip.'));
-          }
+        if ((destination.latitude == null || destination.longitude == null) && !destinationStreetAddress) {
+          return throwError(() => new Error('Enter the delivery destination address to create this trip.'));
         }
         const destinationLocation$ = destination.latitude != null && destination.longitude != null
           ? of({ latitude: destination.latitude, longitude: destination.longitude })
@@ -130,7 +133,7 @@ export class LogisticsOverviewComponent {
         return destinationLocation$.pipe(switchMap(destinationLocation => this.logisticsService.createTrip({
           tripType: 'DELIVERY',
           origin: { name: origin.name, address: origin.address, ...originLocation },
-          stops: group.orders.map((order, index) => ({ sequence: index + 1, location: { name: destination.name ?? group.label, address: destination.address ?? this.destinationAddressInput().trim(), ...destinationLocation }, orderId: order.id })),
+          stops: group.orders.map((order, index) => ({ sequence: index + 1, location: { name: destination.name ?? group.label, address: destinationStreetAddress, ...destinationLocation }, orderId: order.id })),
         })));
       }),
       catchError(error => {
