@@ -420,7 +420,7 @@
             @if (trip.status === 'SCHEDULED' && trip.driverId && (trip.vehicleId || !fleetService.assignableDrivers().length)) { <button type="button" (click)="dispatchSelectedTrip()" [disabled]="!!pendingTripAction()" class="h-8 rounded border border-blue-200 px-3 text-xs text-blue-700">{{ pendingTripAction() === 'dispatch' ? 'Dispatching…' : 'Dispatch trip' }}</button> }
             @if (!fleetService.assignableDrivers().length) {
               <p class="w-full text-xs text-slate-500">
-                No drivers belong to this distributor. A hired MyDistro driver collects from the warehouse, and the delivery fee stays in the MyDistro wallet.
+                This distributor has no drivers. Hire a MyDistro driver, then dispatch. The super admin assigns the MyDistro vehicle. The customer app shows the driver and that vehicle.
               </p>
             }
             @if (trip.driverName) {
@@ -492,17 +492,27 @@
               }
             </select>
           </label>
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              (click)="pickSelectedOrder()"
+              [disabled]="!!pendingTripAction()"
+              class="h-9 rounded border border-blue-200 px-3 text-xs text-blue-700 disabled:opacity-60"
+            >
+              {{ pendingTripAction() === 'pick' ? 'Picking…' : 'Pick the lines' }}
+            </button>
             <button
               type="button"
               (click)="packSelectedOrder()"
-              [disabled]="!!pendingTripAction()"
+              [disabled]="!!pendingTripAction() || !pickReady()"
               class="h-9 rounded border border-blue-200 px-3 text-xs text-blue-700 disabled:opacity-60"
             >
               {{ pendingTripAction() === 'pack' ? 'Packing…' : 'Pack for the driver' }}
             </button>
             @if (packReady()) {
-              <span class="text-xs text-emerald-700">Packed. Create the trip, then assign a driver.</span>
+              <span class="text-xs text-emerald-700">Packed. Create the trip, then hire or assign a driver.</span>
+            } @else if (pickReady()) {
+              <span class="text-xs text-slate-600">Picked. Pack the order before creating the trip.</span>
             }
           </div>
         }
@@ -588,7 +598,7 @@
             class="h-9 rounded border px-3 text-xs"
           >
             Cancel</button
-          ><button type="submit" [disabled]="!!pendingTripAction()" class="h-9 rounded bg-blue-600 px-3 text-xs text-white disabled:cursor-wait disabled:opacity-60">
+          ><button type="submit" [disabled]="!!pendingTripAction() || (tripForm.controls.type.value === 'DELIVERY' && !packReady())" class="h-9 rounded bg-blue-600 px-3 text-xs text-white disabled:cursor-wait disabled:opacity-60">
             {{ pendingTripAction() === 'create' ? 'Creating…' : 'Create trip' }}
           </button>
         </div>

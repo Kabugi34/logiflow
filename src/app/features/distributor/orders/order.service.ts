@@ -173,6 +173,45 @@ export class DistributorOrderService {
     });
   }
   /**
+   * Picks every line. Packing is a separate step once the order is ready to pack.
+   */
+  pickForDriver(orderId: string): Observable<void> {
+    const order = this.findById(orderId);
+    if (!order) return throwError(() => new Error('Order not found.'));
+    if (order.status === 'READY_TO_PACK' || order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT') {
+      return of(undefined);
+    }
+    const lines = order.lines.filter((line) => line.orderItemId && line.quantity > 0);
+    if (!lines.length) {
+      return throwError(() => new Error('This order has no lines that can be picked.'));
+    }
+    return forkJoin(
+      lines.map((line) =>
+        this.http.post(API_ENDPOINTS.warehouseOperations.orderPick(order.id), {
+          orderItemId: line.orderItemId,
+          pickedQuantity: line.quantity,
+        }),
+      ),
+    ).pipe(
+      tap(() => this.refresh()),
+      map(() => undefined),
+    );
+  }
+
+  /** Packs an order whose lines are already picked. */
+  packForDriver(orderId: string): Observable<void> {
+    const order = this.findById(orderId);
+    if (!order) return throwError(() => new Error('Order not found.'));
+    if (order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT') {
+      return of(undefined);
+    }
+    return this.http.post(API_ENDPOINTS.warehouseOperations.orderPack(order.id), { packageCount: 1 }).pipe(
+      tap(() => this.refresh()),
+      map(() => undefined),
+    );
+  }
+
+  /**
    * Picks every line and packs the order into one package so a delivery trip
    * can be dispatched. An order already waiting for a driver is left as it is.
    */
