@@ -100,6 +100,9 @@
           @if (currentOrder.fulfilmentStatus === 'IN_TRANSIT' || currentOrder.fulfilmentStatus === 'DELIVERED' || currentOrder.fulfilmentStatus === 'RECEIVED') {
             <p role="status" class="mt-2 rounded border border-blue-200 bg-blue-50 p-2 text-xs text-blue-900">This shipment is on the way to the distributor. They can track the route from their workspace. The delivery code fulfills the order.</p>
           }
+          @if (currentOrder.fulfilmentStatus === 'PAYMENT_PENDING') {
+            <p role="status" class="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">This order stays pending until its own distributor payment is confirmed.</p>
+          }
           @if (currentOrder.fulfilmentStatus === 'UNKNOWN') {
             <p role="status" class="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">The purchase-order API has not returned a recognized fulfilment stage. You can record warehouse quantities below; refresh after each save. Shipment creation will remain unavailable until the backend confirms READY FOR DISPATCH.</p>
           }
@@ -259,6 +262,8 @@
                   </li>
                 }
               </ul>
+            } @else if (currentOrder.paymentStatus === 'PAID') {
+              <p class="mt-3 text-xs text-emerald-700">Checkout payment is confirmed. {{ currentOrder.amountPaid | currency: 'KES' : 'symbol' : '1.2-2' }} received.</p>
             } @else {
               <p class="mt-3 text-xs text-slate-500">No payment has been submitted yet.</p>
             }

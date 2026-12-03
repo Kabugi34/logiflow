@@ -36,6 +36,7 @@ interface ApiPo {
   dueAt?: string | null;
   overdue?: boolean | null;
   amountPaid?: number | null;
+  paidAmount?: number | null;
   amountOutstanding?: number | null;
   rejectionReason?: string | null;
   reviewedAt?: string | null;
@@ -183,13 +184,19 @@ export class ManufacturerPurchaseOrderService {
       CANCELLED: 'CANCELLED',
     } as Record<string, PurchaseOrderStatus>)[row.status] ?? 'UNKNOWN';
     const lineTotal = (row.items ?? []).reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    const totalAmount = row.totalAmount ?? lineTotal;
+    const settledPaid = row.amountPaid ?? 0;
+    const checkoutPaid = row.paidAmount ?? 0;
+    const amountPaid = Math.max(settledPaid, checkoutPaid);
     return {
       id: row.id,
       distributorId: row.buyerOrganizationId,
       paymentTerms: 'PAY_NOW',
-      totalAmount: row.totalAmount ?? lineTotal,
-      amountPaid: row.amountPaid ?? 0,
-      amountOutstanding: row.amountOutstanding ?? row.totalAmount ?? lineTotal,
+      totalAmount,
+      amountPaid,
+      amountOutstanding: checkoutPaid > settledPaid
+        ? Math.max(0, totalAmount - amountPaid)
+        : (row.amountOutstanding ?? Math.max(0, totalAmount - amountPaid)),
       dueAt: row.dueAt ?? null,
       overdue: row.overdue ?? false,
       settlements: row.settlements ?? [],
@@ -242,6 +249,7 @@ export class ManufacturerPurchaseOrderService {
 
   private mapFulfilmentStatus(status: string | null | undefined): ManufacturerPurchaseOrder['fulfilmentStatus'] {
     switch (status?.trim().toUpperCase()) {
+      case 'PAYMENT_PENDING': return 'PAYMENT_PENDING';
       case 'INVENTORY_EXCEPTION': return 'INVENTORY_EXCEPTION';
       case 'READY_FOR_PICKING': return 'READY_FOR_PICKING';
       case 'PICKING': return 'PICKING';
@@ -251,7 +259,7 @@ export class ManufacturerPurchaseOrderService {
       case 'IN_TRANSIT': return 'IN_TRANSIT';
       case 'DELIVERED': return 'DELIVERED';
       case 'RECEIVED': return 'RECEIVED';
-      default: return 'UNKNOWN';
+      default: return status?.trim().toUpperCase().endsWith('_EXCEPTION') ? 'INVENTORY_EXCEPTION' : 'UNKNOWN';
     }
   }
 
