@@ -420,7 +420,7 @@
             @if (trip.status === 'SCHEDULED' && trip.driverId && (trip.vehicleId || !fleetService.assignableDrivers().length)) { <button type="button" (click)="dispatchSelectedTrip()" [disabled]="!!pendingTripAction()" class="h-8 rounded border border-blue-200 px-3 text-xs text-blue-700">{{ pendingTripAction() === 'dispatch' ? 'Dispatching…' : 'Dispatch trip' }}</button> }
             @if (!fleetService.assignableDrivers().length) {
               <p class="w-full text-xs text-slate-500">
-                This distributor has no drivers. Hire a MyDistro driver, then dispatch. The super admin assigns the MyDistro vehicle. The customer app shows the driver and that vehicle.
+                This distributor has no drivers. Hire a MyDistro driver. The super admin is notified, assigns an active vehicle, and that dispatches the trip. The customer and the driver then see it.
               </p>
             }
             @if (trip.driverName) {

@@ -358,7 +358,7 @@ export class DistributorLogisticsComponent {
           this.tripService.refresh();
           this.assignmentMessage.set(
             this.fleetService.assignableDrivers().length === 0
-              ? 'MyDistro driver hired. The super admin assigns the vehicle. Dispatch puts this driver on the customer order.'
+              ? 'MyDistro driver hired. The super admin was notified to assign a vehicle, which dispatches this trip.'
               : 'Driver and vehicle assignment updated.',
           );
         },
