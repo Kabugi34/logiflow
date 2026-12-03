@@ -6,7 +6,7 @@ import {
 
 export type PurchaseOrderStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'FULFILLED' | 'UNKNOWN';
 export type PurchasePaymentStatus = PaymentStatus;
-export type PurchaseFulfilmentStatus = 'INVENTORY_EXCEPTION' | 'READY_FOR_PICKING' | 'PICKING' | 'READY_FOR_DISPATCH' | 'IN_TRANSIT' | 'DELIVERED' | 'RECEIVED' | 'UNKNOWN';
+export type PurchaseFulfilmentStatus = 'PAYMENT_PENDING' | 'INVENTORY_EXCEPTION' | 'READY_FOR_PICKING' | 'PICKING' | 'READY_FOR_DISPATCH' | 'IN_TRANSIT' | 'DELIVERED' | 'RECEIVED' | 'UNKNOWN';
 
 export interface PurchaseOrderLine {
   productName: string;

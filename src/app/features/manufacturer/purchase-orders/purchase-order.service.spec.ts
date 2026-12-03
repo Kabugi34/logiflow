@@ -141,9 +141,23 @@ describe('ManufacturerPurchaseOrderService', () => {
         submittedAt: '2026-11-24T09:00:00Z',
         items: [],
       },
+      {
+        id: 'card-po',
+        purchaseOrderNumber: 'PO-23',
+        buyerOrganizationId: 'distributor-9',
+        status: 'APPROVED',
+        paymentStatus: 'SUCCESS',
+        fulfilmentStatus: 'DISTRIBUTOR_OFFER_EXCEPTION',
+        totalAmount: 1500000,
+        amountPaid: 0,
+        paidAmount: 1500000,
+        amountOutstanding: 1500000,
+        submittedAt: '2026-12-03T13:05:00Z',
+        items: [],
+      },
     ]);
 
-    const [credit, plain] = service.orders();
+    const [credit, plain, card] = service.orders();
     expect(credit.paymentTerms).toBe('PAY_NOW');
     expect(credit.distributorId).toBe('distributor-9');
     expect(credit.amountPaid).toBe(400);
@@ -152,6 +166,10 @@ describe('ManufacturerPurchaseOrderService', () => {
     // Orders from an older API shape default to pay-now with the whole total outstanding.
     expect(plain.paymentTerms).toBe('PAY_NOW');
     expect(plain.amountOutstanding).toBe(250);
+    expect(card.paymentStatus).toBe('PAID');
+    expect(card.amountPaid).toBe(1500000);
+    expect(card.amountOutstanding).toBe(0);
+    expect(card.fulfilmentStatus).toBe('INVENTORY_EXCEPTION');
   });
 
   it('confirms a bank payment with the reference and the amount received', () => {
