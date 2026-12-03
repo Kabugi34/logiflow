@@ -178,6 +178,8 @@ export const API_ENDPOINTS = {
     shipments: `${API_CONFIG.baseUrl}/purchase-order-shipments`,
     receiveShipment: (id: string) =>
       `${API_CONFIG.baseUrl}/purchase-order-shipments/${encodeURIComponent(id)}/receive`,
+    confirmDeliveryCode: (id: string) =>
+      `${API_CONFIG.baseUrl}/purchase-order-shipments/${encodeURIComponent(id)}/delivery-code`,
     stockItemLocations: (id: string) =>
       `${API_CONFIG.apiRoot}/stock/items/${encodeURIComponent(id)}/locations`,
     stockItemMovements: (id: string) =>

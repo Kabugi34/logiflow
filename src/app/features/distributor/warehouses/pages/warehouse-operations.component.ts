@@ -104,6 +104,8 @@ export class WarehouseOperationsComponent {
   protected readonly saving = signal(false);
   protected readonly pendingTripId = signal('');
   protected readonly selectedReceiptId = signal('');
+  protected readonly deliveryCodeReceiptId = signal('');
+  protected readonly deliveryCode = signal('');
   protected readonly selectedPickOrderId = signal('');
   protected readonly selectedPackOrderId = signal('');
   protected readonly selectedTripId = signal('');
@@ -279,8 +281,8 @@ export class WarehouseOperationsComponent {
       this.receiptForm.markAllAsTouched();
       return;
     }
-    if (receipt.shipmentStatus !== 'DELIVERED') {
-      this.error.set('Only a backend-delivered shipment can be received.');
+    if (!this.canReceive(receipt)) {
+      this.error.set(this.receiptUnavailableReason(receipt) || 'This shipment cannot be received yet.');
       return;
     }
     const raw = this.receiptForm.getRawValue();
@@ -313,7 +315,7 @@ export class WarehouseOperationsComponent {
       .subscribe({
         next: () => {
           this.selectedReceiptId.set('');
-          this.feedback.set(`Receipt ${receipt.reference} was confirmed by the backend.`);
+          this.feedback.set(`Goods for ${receipt.reference} are recorded. Enter the delivery code to fulfill the order.`);
           this.error.set('');
           this.inventory.refresh();
           this.procurement.refreshOrders();
@@ -327,9 +329,46 @@ export class WarehouseOperationsComponent {
       });
   }
 
+  protected openDeliveryCode(receipt: WarehouseReceipt): void {
+    this.clearFeedback();
+    this.deliveryCodeReceiptId.set(receipt.id);
+    this.deliveryCode.set('');
+  }
+
+  protected submitDeliveryCode(): void {
+    const receipt = this.operations.receipts().find((item) => item.id === this.deliveryCodeReceiptId());
+    const otp = this.deliveryCode().trim();
+    if (!receipt || this.saving()) return;
+    if (!/^\d{6}$/.test(otp)) {
+      this.error.set('Enter the 6-digit delivery code from the dispatch email.');
+      return;
+    }
+    this.saving.set(true);
+    this.operations.confirmDeliveryCode(receipt.shipmentId, otp).subscribe({
+      next: () => {
+        this.deliveryCodeReceiptId.set('');
+        this.deliveryCode.set('');
+        this.feedback.set(`${receipt.reference} is fulfilled. The trip uses the same code as the driver phone.`);
+        this.error.set('');
+        this.procurement.refreshOrders();
+        this.operations.refreshPersistedWarehouseData('DISTRIBUTOR');
+        this.saving.set(false);
+      },
+      error: (error) => {
+        this.error.set(error?.error?.message ?? 'The delivery code could not fulfill this order.');
+        this.saving.set(false);
+      },
+    });
+  }
+
+  protected canFulfill(receipt: WarehouseReceipt): boolean {
+    return receipt.purchaseOrderStatus !== 'FULFILLED'
+      && ['IN_TRANSIT', 'DELIVERED', 'RECEIVED'].includes(receipt.shipmentStatus);
+  }
+
   protected receiptUnavailableReason(receipt: WarehouseReceipt): string {
-    if (receipt.shipmentStatus !== 'DELIVERED') {
-      return 'The backend permits receipt only after the shipment is marked DELIVERED.';
+    if (!['IN_TRANSIT', 'DELIVERED'].includes(receipt.shipmentStatus)) {
+      return 'Record receipt after the manufacturer dispatches the shipment.';
     }
     if (receipt.lines.some((line) => !line.purchaseOrderItemId)) {
       return 'The shipment is missing canonical purchase-order item IDs.';
@@ -573,6 +612,8 @@ export class WarehouseOperationsComponent {
 
   protected closeDialogs(): void {
     this.selectedReceiptId.set('');
+    this.deliveryCodeReceiptId.set('');
+    this.deliveryCode.set('');
     this.selectedPickOrderId.set('');
     this.selectedPackOrderId.set('');
     this.selectedTripId.set('');
