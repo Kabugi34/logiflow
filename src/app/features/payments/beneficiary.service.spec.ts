@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_ENDPOINTS } from '../../core/api/api-endpoints';
-import { BeneficiaryService } from './beneficiary.service';
+import { HttpErrorResponse } from '@angular/common/http';
+import { asBeneficiaryOptions, BeneficiaryService, payoutRequestMessage } from './beneficiary.service';
 
 describe('BeneficiaryService', () => {
   let service: BeneficiaryService;
@@ -40,6 +41,21 @@ describe('BeneficiaryService', () => {
     const create = http.expectOne(API_ENDPOINTS.finance.beneficiaries);
     expect(create.request.body.detailsConfirmed).toBe(true);
     create.flush({ id: 'beneficiary-1', method: 'BANK_ACCOUNT', accountName: 'Example Recipient', currency: 'KES', accountMask: '******6789', status: 'PENDING_REVIEW' });
+  });
+
+  it('keeps a plain bank array and rejects a wrapped or empty-looking payload', () => {
+    expect(asBeneficiaryOptions([{ name: 'Equity Bank', code: '68', currency: 'KES', type: 'kepss', active: true }])).toEqual([
+      { name: 'Equity Bank', code: '68', currency: 'KES', type: 'kepss', active: true },
+    ]);
+    expect(asBeneficiaryOptions([])).toEqual([]);
+    expect(() => asBeneficiaryOptions({ data: [{ name: 'Equity Bank', code: '68' }] })).toThrowError('The payout option response was not a list.');
+  });
+
+  it('reports auth, missing, and provider failures without keeping the account number', () => {
+    expect(payoutRequestMessage(new HttpErrorResponse({ status: 401, error: {} }), 'fallback', '0123456789')).toBe('Sign in again to manage payout accounts.');
+    expect(payoutRequestMessage(new HttpErrorResponse({ status: 404, error: {} }), 'fallback')).toBe('The payout account service was not found.');
+    expect(payoutRequestMessage(new HttpErrorResponse({ status: 503, error: { message: 'Paystack transfers are disabled for account 0123456789' } }), 'fallback', '0123456789'))
+      .toBe('Paystack transfers are disabled for account the account number');
   });
 
   it('registers a mobile-money destination with the selected provider and confirmed user-entered name', () => {

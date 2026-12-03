@@ -25,10 +25,18 @@
       @if (method() === 'BANK_ACCOUNT') {
         <div class="mt-4 grid gap-3 sm:grid-cols-2">
           <label class="text-xs text-slate-600">Supported bank
-            <select [value]="selectedBank()" (change)="selectedBank.set($any($event.target).value)" class="mt-1 h-10 w-full rounded border border-slate-300 bg-white px-3">
-              <option value="">Choose a bank</option>
-              @for (bank of banks(); track bank.code) { <option [value]="bank.code">{{ bank.name }} · {{ bank.code }} · {{ bank.currency || 'KES' }} · {{ bank.type || 'Bank' }}</option> }
-            </select>
+            @if (banksStatus() === 'loading') {
+              <p class="mt-1 text-xs text-slate-500">Loading banks…</p>
+            } @else if (banksStatus() === 'error') {
+              <p role="alert" class="mt-1 rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800">{{ banksError() }}</p>
+            } @else if (banksStatus() === 'empty') {
+              <p role="status" class="mt-1 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">No KES banks were returned. Paystack did not provide a bank for this currency.</p>
+            } @else {
+              <select [value]="selectedBank()" (change)="selectedBank.set($any($event.target).value); resolved.set(null)" class="mt-1 h-10 w-full rounded border border-slate-300 bg-white px-3">
+                <option value="">Choose a bank</option>
+                @for (bank of banks(); track bank.code) { <option [value]="bank.code">{{ bank.name }} · {{ bank.currency || 'KES' }} · {{ bank.type || 'Bank' }}</option> }
+              </select>
+            }
           </label>
           <label class="text-xs text-slate-600">Account number
             <input type="password" inputmode="numeric" autocomplete="off" [value]="accountNumber()" (input)="accountNumber.set($any($event.target).value); resolved.set(null)" class="mt-1 h-10 w-full rounded border border-slate-300 px-3" />
@@ -46,7 +54,15 @@
       } @else {
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
           <label class="text-xs text-slate-600">Mobile-money provider
-            <select [value]="selectedProvider()" (change)="selectedProvider.set($any($event.target).value); mobileConfirmation.set(false)" class="mt-1 h-10 w-full rounded border border-slate-300 bg-white px-3"><option value="">Choose a provider</option>@for (provider of providers(); track provider.code) { <option [value]="provider.code">{{ provider.name }} · {{ provider.code }}</option> }</select>
+            @if (providersStatus() === 'loading') {
+              <p class="mt-1 text-xs text-slate-500">Loading mobile-money providers…</p>
+            } @else if (providersStatus() === 'error') {
+              <p role="alert" class="mt-1 rounded border border-red-200 bg-red-50 p-2 text-xs text-red-800">{{ providersError() }}</p>
+            } @else if (providersStatus() === 'empty') {
+              <p role="status" class="mt-1 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">No KES mobile-money providers were returned.</p>
+            } @else {
+              <select [value]="selectedProvider()" (change)="selectedProvider.set($any($event.target).value); mobileConfirmation.set(false)" class="mt-1 h-10 w-full rounded border border-slate-300 bg-white px-3"><option value="">Choose a provider</option>@for (provider of providers(); track provider.code) { <option [value]="provider.code">{{ provider.name }}</option> }</select>
+            }
           </label>
           <label class="text-xs text-slate-600">Recipient name
             <input [value]="accountName()" (input)="accountName.set($any($event.target).value); mobileConfirmation.set(false)" class="mt-1 h-10 w-full rounded border border-slate-300 px-3" />
