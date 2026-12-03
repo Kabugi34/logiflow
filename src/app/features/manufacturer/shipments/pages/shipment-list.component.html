@@ -187,7 +187,7 @@
             <ul class="mt-2 space-y-1.5">
               @for (order of ordersNeedingPreparation(); track order.id) {
                 <li class="flex flex-wrap items-center justify-between gap-2 text-amber-900">
-                  <span>{{ order.id }} · {{ order.fulfilmentStatus.replaceAll('_', ' ') }}</span>
+                  <span>{{ orderLabel(order) }} · {{ order.fulfilmentStatus.replaceAll('_', ' ') }}</span>
                   <a [routerLink]="['/manufacturer/purchase-orders', order.id]" queryParamsHandling="preserve" (click)="closeAllocation()" class="font-semibold text-blue-700 underline">Pick and pack</a>
                 </li>
               }
@@ -203,7 +203,7 @@
             class="h-9 w-full rounded-md border border-slate-200 px-2 text-xs"
         /></label>
         <label class="space-y-1"><span class="block text-xs font-medium text-slate-700">Tracking number (optional)</span><input formControlName="trackingNumber" class="h-9 w-full rounded-md border border-slate-200 px-2 text-xs" /></label>
-        @if (!destinationFromOrder()) {
+        @if (form.controls.poReference.value && !destinationFromOrder()) {
           <p class="text-[10px] text-amber-700 sm:col-span-2">Shipment allocation is blocked until the PO API returns the destination selected during Distributor checkout.</p>
         }
         <label class="space-y-1"
