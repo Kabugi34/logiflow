@@ -260,39 +260,6 @@ export class ManufacturerFleetService {
     return true;
   }
 
-  dispatchDriver(driverId: string, tripId: string): boolean {
-    const driver = this.driverRecords().find(record => record.id === driverId);
-    const vehicle = driver?.vehicleId
-      ? this.vehicleRecords().find(record => record.id === driver.vehicleId)
-      : undefined;
-    if (
-      !driver ||
-      !vehicle ||
-      driver.accountStatus !== 'ACTIVE' || driver.operationalStatus !== 'AVAILABLE' ||
-      driver.currentTripId !== null ||
-      vehicle.assignedDriverId !== driver.id ||
-      vehicle.currentTripId !== null ||
-      this.vehicleStatus(vehicle) !== 'STANDBY'
-    ) return false;
-
-    this.driverRecords.update(drivers => drivers.map(record => record.id === driverId
-        ? { ...record, operationalStatus: 'ON_TRIP', status: 'ACTIVE', currentTripId: tripId }
-      : record));
-    this.vehicleRecords.update(vehicles => vehicles.map(record => record.id === vehicle.id
-      ? { ...record, currentTripId: tripId }
-      : record));
-    return true;
-  }
-
-  completeTrip(tripId: string): void {
-    this.driverRecords.update(drivers => drivers.map(driver => driver.currentTripId === tripId
-      ? { ...driver, operationalStatus: 'AVAILABLE', status: 'STANDBY', currentTripId: null, deliveriesCompleted: driver.deliveriesCompleted + 1 }
-      : driver));
-    this.vehicleRecords.update(vehicles => vehicles.map(vehicle => vehicle.currentTripId === tripId
-      ? { ...vehicle, currentTripId: null }
-      : vehicle));
-  }
-
   updateDriverStatus(driverId: string, status: DriverOperationalStatus): boolean {
     const driver = this.findDriver(driverId);
     if (!driver || driver.currentTripId || driver.accountStatus !== 'ACTIVE' || status === 'ON_TRIP') return false;

@@ -185,7 +185,9 @@
               <button
                 type="button"
                 (click)="addToPurchaseCart(product)"
-                class="rounded-md border border-emerald-200 px-3 py-2 font-medium text-emerald-700 hover:bg-emerald-50"
+                [disabled]="product.authorizationStatus !== 'APPROVED'"
+                [attr.title]="product.authorizationStatus !== 'APPROVED' ? 'Manufacturer authorization must be approved first' : null"
+                class="rounded-md border border-emerald-200 px-3 py-2 font-medium text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
               >Buy wholesale</button>
             </div>
           </article>
@@ -274,7 +276,9 @@
                   <button
                     type="button"
                     (click)="addToPurchaseCart(product)"
-                    class="ml-3 font-medium text-emerald-700 hover:text-emerald-800"
+                    [disabled]="product.authorizationStatus !== 'APPROVED'"
+                    [attr.title]="product.authorizationStatus !== 'APPROVED' ? 'Manufacturer authorization must be approved first' : null"
+                    class="ml-3 font-medium text-emerald-700 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Buy wholesale
                   </button>

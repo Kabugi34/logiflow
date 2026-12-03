@@ -206,9 +206,9 @@ export class DistributorProcurementService {
     );
   }
   checkoutProducts(): ProcurementProduct[] {
-    // Centralized wholesale checkout is purchase based. Authorization requests
-    // remain available as a separate legacy distribution workflow.
-    return this.productRecords();
+    return this.productRecords().filter(
+      product => this.catalog.authorizationStatus(product.productId) === 'APPROVED',
+    );
   }
   findOrder(id: string): DistributorPurchaseOrder | undefined {
     return this.orderRecords().find((order) => order.id === id);
@@ -226,9 +226,10 @@ export class DistributorProcurementService {
     paymentTerms: PurchasePaymentTerms = 'PAY_NOW',
   ): Observable<string> {
     const products = this.productRecords().filter(
-      (product) => product.organizationId === manufacturerId,
+      (product) => product.organizationId === manufacturerId
+        && this.catalog.authorizationStatus(product.productId) === 'APPROVED',
     );
-    if (!products.length) throw new Error('Select a supplier from the live product catalog.');
+    if (!products.length) throw new Error('An approved manufacturer authorization is required before purchasing this supplier\'s products.');
     if (!draftLines.length) throw new Error('Add at least one product to the purchase order.');
     const items = draftLines.map((line) => {
       const product = products.find((item) => item.sku === line.sku);

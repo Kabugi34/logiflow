@@ -133,7 +133,11 @@ export class LogisticsOverviewComponent {
         return destinationLocation$.pipe(switchMap(destinationLocation => this.logisticsService.createTrip({
           tripType: 'DELIVERY',
           origin: { name: origin.name, address: origin.address, ...originLocation },
-          stops: group.orders.map((order, index) => ({ sequence: index + 1, location: { name: destination.name ?? group.label, address: destinationStreetAddress, ...destinationLocation }, orderId: order.id })),
+          stops: [{
+            sequence: 1,
+            location: { name: destination.name ?? group.label, address: destinationStreetAddress, ...destinationLocation },
+            purchaseOrderIds: group.orders.map(order => order.id),
+          }],
         })));
       }),
       catchError(error => {

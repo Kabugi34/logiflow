@@ -56,7 +56,7 @@ export class TripDetailsComponent {
     this.busy.set(true);
     this.feedback.set('Starting trip…');
     this.logisticsService.dispatch(trip.id).pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: () => { this.logisticsService.refresh(); this.feedback.set('Trip started. The driver and vehicle are now assigned to this trip.'); },
+      next: () => { this.logisticsService.refresh(); this.feedback.set('Trip dispatched. The driver and vehicle remain unavailable until the trip is completed.'); },
       error: error => this.feedback.set(error?.error?.message ?? 'Trip could not be started.'),
     });
   }
