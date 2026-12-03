@@ -27,6 +27,7 @@ interface ApiPage<T> {
 interface ApiShipment {
   id: string;
   purchaseOrderNumber: string;
+  purchaseOrderStatus?: string;
   status: string;
   manufacturerOrganizationName?: string | null;
   manufacturerName?: string | null;
@@ -336,6 +337,26 @@ export class WarehouseOperationsService {
       .pipe(tap((result) => this.applyOrderResponse(result)));
   }
 
+  confirmDeliveryCode(shipmentId: string, otp: string): Observable<ApiShipment> {
+    this.requireHttp();
+    if (!shipmentId) throw new Error('A canonical shipment ID is required for the delivery code.');
+    if (!/^\d{6}$/.test(otp)) throw new Error('Enter the 6-digit delivery code.');
+    return this.http!
+      .post<ApiShipment>(API_ENDPOINTS.warehouseOperations.confirmDeliveryCode(shipmentId), { otp })
+      .pipe(
+        tap((shipment) => {
+          const receipt = this.toReceipt(shipment);
+          this.warehouseState.update((state) => ({
+            ...state,
+            receipts: [
+              receipt,
+              ...state.receipts.filter((item) => item.shipmentId !== shipment.id),
+            ],
+          }));
+        }),
+      );
+  }
+
   receiveShipment(shipmentId: string, payload: ReceiveShipmentPayload): Observable<ApiShipment> {
     this.requireHttp();
     if (!shipmentId) throw new Error('A canonical shipment ID is required for receipt.');
@@ -477,6 +498,7 @@ export class WarehouseOperationsService {
       product: lines.map((line) => line.product).join(', '),
       expected: lines.reduce((sum, line) => sum + line.expected, 0),
       status: received ? 'RECEIVED' : 'PENDING',
+      purchaseOrderStatus: shipment.purchaseOrderStatus,
       accepted: received ? lines.reduce((sum, line) => sum + (line.accepted ?? 0), 0) : undefined,
       damaged: received ? lines.reduce((sum, line) => sum + (line.damaged ?? 0), 0) : undefined,
       missing: received ? lines.reduce((sum, line) => sum + (line.missing ?? 0), 0) : undefined,

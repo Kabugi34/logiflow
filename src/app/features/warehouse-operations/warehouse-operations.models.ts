@@ -50,6 +50,7 @@ export interface WarehouseReceipt {
   product: string;
   expected: number;
   status: 'PENDING' | 'RECEIVED';
+  purchaseOrderStatus?: string;
   accepted?: number;
   damaged?: number;
   missing?: number;
