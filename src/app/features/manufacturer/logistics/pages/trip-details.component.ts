@@ -44,7 +44,7 @@ export class TripDetailsComponent {
     this.logisticsService.assignResources(trip.id, driverId, vehicleId).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         this.logisticsService.refresh();
-        this.feedback.set('Driver and vehicle assigned. Start the trip when dispatch is ready.');
+        this.feedback.set('Driver and vehicle assigned. Dispatch the trip when the orders are packed.');
       },
       error: error => this.feedback.set(error?.error?.message ?? 'Assignment failed. Confirm the driver and vehicle are available, then try again.'),
     });
@@ -54,10 +54,10 @@ export class TripDetailsComponent {
     const trip = this.trip();
     if (!trip || !this.canDispatch() || this.busy()) return;
     this.busy.set(true);
-    this.feedback.set('Starting trip…');
+    this.feedback.set('Dispatching trip…');
     this.logisticsService.dispatch(trip.id).pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: () => { this.logisticsService.refresh(); this.feedback.set('Trip started. The driver and vehicle are now assigned to this trip.'); },
-      error: error => this.feedback.set(error?.error?.message ?? 'Trip could not be started.'),
+      next: () => { this.logisticsService.refresh(); this.feedback.set('Trip dispatched. The driver can collect from the warehouse.'); },
+      error: error => this.feedback.set(error?.error?.message ?? 'Trip could not be dispatched.'),
     });
   }
 }
