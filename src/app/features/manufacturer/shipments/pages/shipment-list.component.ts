@@ -31,7 +31,9 @@ export class ShipmentListComponent {
     this.paidOrders().filter(order => order.fulfilmentStatus === 'READY_FOR_DISPATCH'),
   );
   protected readonly ordersNeedingPreparation = computed(() =>
-    this.paidOrders().filter(order => order.fulfilmentStatus !== 'READY_FOR_DISPATCH'),
+    this.paidOrders()
+      .filter(order => orderNeedsPickingOrPacking(order))
+      .sort((left, right) => Date.parse(right.issueDate) - Date.parse(left.issueDate)),
   );
   protected readonly shipments = computed(() =>
     this.shipmentService.shipments().filter((shipment) => {
@@ -141,6 +143,10 @@ export class ShipmentListComponent {
       });
   }
 
+  protected orderLabel(order: { purchaseOrderNumber?: string; id: string }): string {
+    return order.purchaseOrderNumber?.trim() || order.id;
+  }
+
   protected statusLabel(status: ShipmentStatus): string {
     switch (status) {
       case 'AWAITING_PICKING': return 'AWAITING PICKING';
@@ -175,4 +181,16 @@ export class ShipmentListComponent {
         return 'border-slate-200 bg-slate-50 text-slate-600';
     }
   }
+}
+
+const ALREADY_MOVING = new Set(['IN_TRANSIT', 'DELIVERED', 'RECEIVED', 'READY_FOR_DISPATCH']);
+
+export function orderNeedsPickingOrPacking(order: {
+  fulfilmentStatus: string;
+  lines: { requestedQuantity: number; pickedQuantity: number; packedQuantity: number }[];
+}): boolean {
+  if (ALREADY_MOVING.has(order.fulfilmentStatus)) return false;
+  return order.lines.length === 0
+    || order.lines.some((line) => line.pickedQuantity < line.requestedQuantity
+      || line.packedQuantity < line.requestedQuantity);
 }
