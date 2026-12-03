@@ -226,9 +226,10 @@ export class DistributorLogisticsComponent {
       .pickForDriver(orderId)
       .pipe(finalize(() => this.pendingTripAction.set('')))
       .subscribe({
-        next: () => {
-          this.pickReady.set(true);
-          this.tripFormError.set('');
+        next: status => {
+          const picked = status === 'READY_TO_PACK' || status === 'AWAITING_DISPATCH' || status === 'IN_TRANSIT';
+          this.pickReady.set(picked);
+          this.tripFormError.set(picked ? '' : 'Not every line was picked.');
         },
         error: (error) =>
           this.tripFormError.set(
