@@ -45,7 +45,11 @@ export interface DistributorPurchaseOrder {
   lines: ProcurementOrderLine[];
   timeline: ProcurementTimelineEvent[];
   shipmentId?: string;
+  shipmentStatus?: string;
+  fulfilmentStatus?: string;
   tripId?: string;
+  tripNumber?: string;
+  tripStatus?: string;
   driverName?: string;
   vehicleLabel?: string;
   route: LogisticsRoutePoint[];

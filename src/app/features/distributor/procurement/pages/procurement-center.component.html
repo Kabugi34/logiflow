@@ -107,9 +107,17 @@
               <td class="px-3 py-3">
                 <span
                   class="rounded border px-2 py-1 text-[9px] font-medium"
-                  [class]="orderStatusClass(order.status)"
+                  [class]="orderStatusClass(order)"
                   >{{ orderStatusLabel(order) }}</span
                 >
+                @if (order.tripId) {
+                  <a
+                    [routerLink]="['/distributor/logistics']"
+                    [queryParams]="{ purchaseOrder: order.id }"
+                    queryParamsHandling="merge"
+                    class="mt-1 block text-[10px] font-medium text-blue-700 hover:text-blue-800"
+                  >Track route</a>
+                }
               </td>
               <td class="whitespace-nowrap px-3 py-3 text-slate-500">
                 {{ order.expectedDelivery | date: 'dd MMM, y' }}

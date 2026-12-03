@@ -1,9 +1,10 @@
 import { FormValidationSummaryComponent } from '../../../../shared/forms/form-validation-summary.component';
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { InboundLogisticsOrder } from '../../../../core/logistics/logistics.models';
+import { DistributorPurchaseOrder } from '../../procurement/procurement.models';
 import { DistributorProcurementService } from '../../procurement/procurement.service';
 import { LogisticsRouteMapComponent } from '../../../../shared/maps/logistics-route-map.component';
 import { DistributorOrderService } from '../../orders/order.service';
@@ -31,6 +32,7 @@ import {
 })
 export class DistributorLogisticsComponent {
   private readonly procurementService = inject(DistributorProcurementService);
+  private readonly route = inject(ActivatedRoute);
   private readonly orderService = inject(DistributorOrderService);
   private readonly fb = inject(FormBuilder);
   protected readonly fleetService = inject(DistributorFleetService);
@@ -88,12 +90,12 @@ export class DistributorLogisticsComponent {
         id: order.id,
         manufacturerId: order.manufacturerId,
         manufacturerName: order.manufacturerName,
-        manufacturerLocation: '',
+        manufacturerLocation: order.manufacturerLocation,
         distributorName: '',
         orderDate: order.orderDate,
         expectedDelivery: '',
-        status: order.status,
-        destination: '',
+        status: this.inboundStatus(order),
+        destination: order.destination,
         logisticsCost: order.logisticsCost,
         lines: order.lines.map((line) => ({
           sku: line.sku,
@@ -103,8 +105,12 @@ export class DistributorLogisticsComponent {
           unitCost: line.unitCost,
         })),
         timeline: [],
-        route: [],
-        currentRouteIndex: 0,
+        shipmentId: order.shipmentId,
+        tripId: order.tripNumber ?? order.tripId,
+        driverName: order.driverName,
+        vehicleLabel: order.vehicleLabel,
+        route: order.route,
+        currentRouteIndex: order.currentRouteIndex,
       }))
       .filter((order) => !['FULFILLED', 'CANCELLED', 'REJECTED'].includes(order.status)),
   );
@@ -119,6 +125,20 @@ export class DistributorLogisticsComponent {
   readonly outboundShipments = computed(() => this.orderService.groupOrdersByRoute());
 
   readonly selectedInboundId = signal('');
+
+  constructor() {
+    this.procurementService.refreshOrders();
+    effect(() => {
+      const orders = this.inboundOrders();
+      const requested = this.route.snapshot.queryParamMap.get('purchaseOrder');
+      const current = this.selectedInboundId();
+      if (current && orders.some((order) => order.id === current)) return;
+      const next = orders.find((order) => order.id === requested)
+        ?? orders.find((order) => order.status === 'IN_TRANSIT')
+        ?? orders[0];
+      if (next) this.selectedInboundId.set(next.id);
+    });
+  }
   readonly selectedOutboundId = signal('SHP-001');
 
   readonly selectedInbound = computed(
@@ -423,6 +443,19 @@ export class DistributorLogisticsComponent {
       });
   }
 
+  private inboundStatus(order: DistributorPurchaseOrder): InboundLogisticsOrder['status'] {
+    if (order.status === 'FULFILLED' || order.fulfilmentStatus === 'FULFILLED') return 'FULFILLED';
+    if (order.tripStatus === 'ONGOING' || order.tripStatus === 'DELAYED' || order.shipmentStatus === 'IN_TRANSIT' || order.fulfilmentStatus === 'IN_TRANSIT') {
+      return 'IN_TRANSIT';
+    }
+    if (order.shipmentStatus === 'RECEIVED' || order.fulfilmentStatus === 'RECEIVED') return 'RECEIVED';
+    if (order.shipmentStatus === 'DELIVERED' || order.fulfilmentStatus === 'DELIVERED') return 'DELIVERED';
+    if (order.status === 'SUBMITTED' || order.status === 'APPROVED' || order.status === 'CANCELLED' || order.status === 'REJECTED') {
+      return order.status;
+    }
+    return 'UNKNOWN';
+  }
+
   selectInbound(id: string): void {
     this.selectedInboundId.set(id);
   }
@@ -447,6 +480,7 @@ export class DistributorLogisticsComponent {
       case 'FULFILLED':
         return 'border border-slate-200 bg-slate-100 text-slate-700';
       case 'DELIVERED':
+      case 'RECEIVED':
         return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
       default:
         return 'border border-slate-200 bg-slate-100 text-slate-700';
