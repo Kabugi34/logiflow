@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LogisticsMapComponent } from '../components/logistics-map/logistics-map.component';
 import { TripStatusComponent } from '../components/trip-status/trip-status.component';
@@ -19,6 +19,17 @@ export class LiveMapComponent {
   protected readonly selectedTrip = computed(() => this.logisticsService.findTripById(this.selectedTripId() ?? ''));
   protected readonly feedback = signal('');
   protected readonly actionBusy = signal(false);
+
+  constructor() {
+    effect(() => {
+      const trips = this.trips();
+      const selected = this.selectedTripId();
+      if (selected && trips.some(trip => trip.id === selected)) return;
+      const live = trips.find(trip => trip.status === 'ONGOING' || trip.status === 'IN_TRANSIT' || trip.status === 'DELAYED');
+      const next = live?.id ?? trips[0]?.id ?? null;
+      if (next !== selected) this.selectedTripId.set(next);
+    });
+  }
 
   protected selectTrip(id: string): void {
     this.selectedTripId.set(id);
