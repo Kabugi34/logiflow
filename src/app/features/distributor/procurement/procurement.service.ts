@@ -38,8 +38,26 @@ interface ApiPo {
   manufacturerName?: string | null;
   status: string;
   paymentStatus?: string | null;
+  fulfilmentStatus?: string | null;
   totalAmount: number;
   submittedAt: string;
+  tracking?: {
+    shipmentId?: string | null;
+    shipmentStatus?: string | null;
+    tripId?: string | null;
+    tripNumber?: string | null;
+    tripStatus?: string | null;
+    driverName?: string | null;
+    vehicleRegistration?: string | null;
+    originName?: string | null;
+    originAddress?: string | null;
+    originLatitude?: number | null;
+    originLongitude?: number | null;
+    destinationName?: string | null;
+    destinationAddress?: string | null;
+    destinationLatitude?: number | null;
+    destinationLongitude?: number | null;
+  } | null;
   items: {
     stockItemId: string;
     sku: string;
@@ -267,6 +285,8 @@ export class DistributorProcurementService {
       unitCost: item.unitPrice,
       shippedQuantity: item.shippedQuantity ?? undefined,
     }));
+    const tracking = po.tracking;
+    const route = this.routeFrom(tracking);
     return {
       id: po.id,
       manufacturerId: po.supplierOrganizationId,
@@ -274,18 +294,44 @@ export class DistributorProcurementService {
         po.supplierOrganizationName?.trim() ||
         po.manufacturerName?.trim() ||
         this.supplierName(po.supplierOrganizationId),
-      manufacturerLocation: '',
+      manufacturerLocation: tracking?.originName?.trim() || tracking?.originAddress?.trim() || '',
       orderDate: po.submittedAt,
       expectedDelivery: '',
       status,
       paymentStatus: normalizePaymentStatus(po.paymentStatus),
-      destination: '',
+      destination: tracking?.destinationName?.trim() || tracking?.destinationAddress?.trim() || '',
       logisticsCost: 0,
       lines,
       timeline: [],
-      route: [],
-      currentRouteIndex: 0,
+      shipmentId: tracking?.shipmentId ?? undefined,
+      shipmentStatus: tracking?.shipmentStatus ?? undefined,
+      fulfilmentStatus: po.fulfilmentStatus ?? undefined,
+      tripId: tracking?.tripId ?? undefined,
+      tripNumber: tracking?.tripNumber ?? undefined,
+      tripStatus: tracking?.tripStatus ?? undefined,
+      driverName: tracking?.driverName ?? undefined,
+      vehicleLabel: tracking?.vehicleRegistration ?? undefined,
+      route,
+      currentRouteIndex: route.length > 1 && (tracking?.shipmentStatus === 'DELIVERED' || tracking?.shipmentStatus === 'RECEIVED' || status === 'FULFILLED')
+        ? route.length - 1
+        : 0,
     };
+  }
+
+  private routeFrom(tracking: ApiPo['tracking']): DistributorPurchaseOrder['route'] {
+    if (!tracking) return [];
+    const points = [
+      this.routePoint(tracking.originLatitude, tracking.originLongitude, tracking.originName || tracking.originAddress || 'Origin'),
+      this.routePoint(tracking.destinationLatitude, tracking.destinationLongitude, tracking.destinationName || tracking.destinationAddress || 'Destination'),
+    ];
+    return points.filter((point): point is DistributorPurchaseOrder['route'][number] => point != null);
+  }
+
+  private routePoint(latitude: number | null | undefined, longitude: number | null | undefined, label: string) {
+    if (typeof latitude !== 'number' || typeof longitude !== 'number') return null;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    if (latitude === 0 && longitude === 0) return null;
+    return { latitude, longitude, label };
   }
 
   private supplierName(organizationId: string): string {

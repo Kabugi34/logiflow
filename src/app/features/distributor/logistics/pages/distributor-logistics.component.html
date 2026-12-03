@@ -139,8 +139,8 @@
             />
           } @else {
             <div class="grid h-full place-items-center p-6 text-center text-xs text-slate-500">
-              Purchase order status is live. Route tracking requires a shipment or trip linked to
-              this purchase order.
+              This purchase order has no route yet. The route appears when the manufacturer
+              dispatches the shipment.
             </div>
           }
         </div>
@@ -153,6 +153,10 @@
           <div class="flex items-center justify-between gap-3">
             <dt class="text-[10px] uppercase tracking-wide text-slate-400">Assigned trip</dt>
             <dd class="font-medium text-slate-800">{{ activeInbound.tripId ?? 'Pending' }}</dd>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <dt class="text-[10px] uppercase tracking-wide text-slate-400">Driver</dt>
+            <dd class="font-medium text-slate-800">{{ activeInbound.driverName ?? 'Waiting assignment' }}</dd>
           </div>
           <div class="flex items-center justify-between gap-3">
             <dt class="text-[10px] uppercase tracking-wide text-slate-400">Vehicle</dt>
