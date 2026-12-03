@@ -107,20 +107,19 @@ export class LogisticsOverviewComponent {
         if (!lines.length) {
           return throwError(() => new Error('This purchase order has no lines that can be packed.'));
         }
-        const picks = order.fulfilmentStatus === 'PICKING'
-          ? of(null)
-          : from(lines).pipe(
-              concatMap(line => this.orders.pickLine(order.id, line.purchaseOrderItemId!, line.requestedQuantity)),
-              last(),
-            );
-        return picks.pipe(switchMap(() => this.orders.packOrder(
-          order.id,
-          Math.max(1, order.packageCount ?? 1),
-          lines.map(line => ({
-            purchaseOrderItemId: line.purchaseOrderItemId!,
-            packedQuantity: line.requestedQuantity,
-          })),
-        )));
+        const packedLines = lines.map(line => ({
+          purchaseOrderItemId: line.purchaseOrderItemId!,
+          packedQuantity: line.requestedQuantity,
+        }));
+        const packageCount = Math.max(1, order.packageCount ?? 1);
+        if (order.fulfilmentStatus === 'PICKING') {
+          return this.orders.packOrder(order.id, packageCount, packedLines);
+        }
+        return from(lines).pipe(
+          concatMap(line => this.orders.pickLine(order.id, line.purchaseOrderItemId!, line.requestedQuantity)),
+          last(),
+          switchMap(() => this.orders.packOrder(order.id, packageCount, packedLines)),
+        );
       }),
       finalize(() => this.createBusy.set(false)),
     ).subscribe({
