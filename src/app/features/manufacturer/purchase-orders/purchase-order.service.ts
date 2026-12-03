@@ -248,6 +248,9 @@ export class ManufacturerPurchaseOrderService {
       case 'READY_FOR_DISPATCH': return 'READY_FOR_DISPATCH';
       case 'PICKING_IN_PROGRESS': case 'PACKING': return 'PICKING';
       case 'READY_FOR_SHIPMENT': case 'READY_TO_SHIP': return 'READY_FOR_DISPATCH';
+      case 'IN_TRANSIT': return 'IN_TRANSIT';
+      case 'DELIVERED': return 'DELIVERED';
+      case 'RECEIVED': return 'RECEIVED';
       default: return 'UNKNOWN';
     }
   }

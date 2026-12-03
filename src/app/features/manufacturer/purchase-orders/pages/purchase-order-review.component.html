@@ -97,6 +97,9 @@
             <div class="rounded border p-2 text-xs"><strong>3. Create shipment</strong><p class="mt-1 text-slate-500">Available when fulfilment is ready.</p></div>
           </div>
           <p class="mt-3 text-xs text-slate-600">Payment: <strong>{{ currentOrder.paymentStatus }}</strong> · Fulfilment: <strong>{{ currentOrder.fulfilmentStatus.replaceAll('_', ' ') }}</strong></p>
+          @if (currentOrder.fulfilmentStatus === 'IN_TRANSIT' || currentOrder.fulfilmentStatus === 'DELIVERED' || currentOrder.fulfilmentStatus === 'RECEIVED') {
+            <p role="status" class="mt-2 rounded border border-blue-200 bg-blue-50 p-2 text-xs text-blue-900">This shipment is on the way to the distributor. They can track the route from their workspace. The delivery code fulfills the order.</p>
+          }
           @if (currentOrder.fulfilmentStatus === 'UNKNOWN') {
             <p role="status" class="mt-2 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">The purchase-order API has not returned a recognized fulfilment stage. You can record warehouse quantities below; refresh after each save. Shipment creation will remain unavailable until the backend confirms READY FOR DISPATCH.</p>
           }
