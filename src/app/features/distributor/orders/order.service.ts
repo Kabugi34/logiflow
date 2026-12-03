@@ -175,26 +175,15 @@ export class DistributorOrderService {
   /**
    * Picks every line. Packing is a separate step once the order is ready to pack.
    */
-  pickForDriver(orderId: string): Observable<void> {
+  pickForDriver(orderId: string): Observable<string> {
     const order = this.findById(orderId);
     if (!order) return throwError(() => new Error('Order not found.'));
-    if (order.status === 'READY_TO_PACK' || order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT') {
-      return of(undefined);
+    if (order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT') {
+      return of(order.status);
     }
-    const lines = order.lines.filter((line) => line.orderItemId && line.quantity > 0);
-    if (!lines.length) {
-      return throwError(() => new Error('This order has no lines that can be picked.'));
-    }
-    return forkJoin(
-      lines.map((line) =>
-        this.http.post(API_ENDPOINTS.warehouseOperations.orderPick(order.id), {
-          orderItemId: line.orderItemId,
-          pickedQuantity: line.quantity,
-        }),
-      ),
-    ).pipe(
+    return this.http.post<{ status?: string }>(API_ENDPOINTS.warehouseOperations.orderPickAll(order.id), {}).pipe(
       tap(() => this.refresh()),
-      map(() => undefined),
+      map(saved => saved.status ?? ''),
     );
   }
 
