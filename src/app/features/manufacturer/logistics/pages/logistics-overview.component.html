@@ -28,12 +28,16 @@
 </section>
 @if (createOpen()) {
   <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"><section role="dialog" aria-modal="true" aria-labelledby="create-trip-title" class="w-full max-w-xl space-y-4 rounded-xl bg-white p-5 shadow-xl">
-    <div><h2 id="create-trip-title" class="text-lg font-semibold text-slate-900">Create a delivery trip</h2><p class="mt-1 text-xs text-slate-500">Ready, paid orders for the selected destination will be added as stops on one trip.</p></div>
-    <label class="block text-xs font-medium text-slate-700">Orders going to
-      <select class="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2" [value]="destinationId()" (change)="destinationId.set($any($event.target).value)"><option value="">Choose destination</option>@for (group of readyGroups(); track group.key) { <option [value]="group.key">{{ group.label }} · {{ group.orders.length }} order(s) · from {{ group.originLabel }}</option> }</select>
+    <div><h2 id="create-trip-title" class="text-lg font-semibold text-slate-900">Create a delivery trip</h2><p class="mt-1 text-xs text-slate-500">Choose paid, accepted orders from an origin warehouse, then enter their delivery destination.</p></div>
+    <label class="block text-xs font-medium text-slate-700">Origin warehouse
+      <select class="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2" [value]="destinationId()" (change)="selectDestination($any($event.target).value)"><option value="">Choose an origin warehouse</option>@for (group of readyGroups(); track group.key) { <option [value]="group.key">{{ group.originLabel }} · {{ group.orders.length }} paid, accepted order(s)</option> }</select>
     </label>
-    @if (selectedGroup(); as group) { <p class="rounded bg-slate-50 p-3 text-xs text-slate-600">{{ group.orders.length }} ready order(s) will be included in this trip.</p> }
-    @if (selectedGroup(); as group) { <p class="rounded bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{{ group.originLabel }}</p> }
+    @if (selectedGroup(); as group) { <p class="rounded bg-slate-50 p-3 text-xs text-slate-600">{{ group.orders.length }} paid, accepted order(s) from {{ group.originLabel }} will be included in this trip.</p> }
+    @if (selectedGroup(); as group) { <label class="block text-xs font-medium text-slate-700">Delivery destination address
+      <input type="text" class="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2" [value]="destinationAddressInput()" (input)="destinationAddressInput.set($any($event.target).value)" placeholder="Street or area, city" autocomplete="street-address">
+      <span class="mt-1 block font-normal text-slate-500">Enter the street or area and city where the orders should be delivered.</span>
+    </label> }
+    @if (selectedGroup(); as group) { <p class="rounded bg-emerald-50 p-3 text-sm font-medium text-emerald-800">Trip starts from: {{ group.originLabel }}</p> }
     @if (!readyGroups().length) { <p class="text-xs text-amber-800">No paid ready orders have a single configured stock origin warehouse and a known destination.</p> }
     @if (createBusy() && createMessage()) { <p role="status" class="text-xs text-slate-600">{{ createMessage() }}</p> }
     @if (createMessage() && !createBusy()) { <p role="alert" class="text-xs text-red-700">{{ createMessage() }}</p> }
