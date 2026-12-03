@@ -31,9 +31,8 @@
           {{ successMessage() }}
         </div>
         <p class="text-sm text-slate-600">
-          We’ll review your application and email the activation link to your personal email,
-          <span class="font-medium text-slate-800">{{ submittedEmail() }}</span
-          >. Use the link to create your password, then sign in.
+          A super admin will see this request and approve it. Sign in after that approval. Until then
+          you cannot upload products or sell.
         </p>
         <a
           routerLink="/auth/login"
@@ -200,6 +199,28 @@
             @if (documentErrors()['taxCertificate']) { <span role="alert" class="mt-1 block text-xs text-red-600">{{ documentErrors()['taxCertificate'] }}</span> }
           </label>
         </section>
+
+        <div class="grid gap-4 md:grid-cols-2">
+          <label class="block text-xs font-medium text-slate-700">
+            <span class="mb-1.5 block">Password</span>
+            <input
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+              class="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+            <span class="mt-1 block text-xs text-slate-500">8 or more characters, with an upper-case letter, a lower-case letter, and a digit.</span>
+          </label>
+          <label class="block text-xs font-medium text-slate-700">
+            <span class="mb-1.5 block">Confirm password</span>
+            <input
+              type="password"
+              formControlName="confirmPassword"
+              autocomplete="new-password"
+              class="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+          </label>
+        </div>
 
         <label class="flex items-start gap-2 text-xs leading-5 text-slate-600">
           <input type="checkbox" formControlName="authorizedRepresentative" class="mt-1" />

@@ -171,6 +171,8 @@ describe('AuthService', () => {
       contactEmail: 'admin@example.com',
       organizationEmail: 'ops@example.com',
       phoneNumber: '+254700000000',
+      password: 'Password1',
+      confirmPassword: 'Password1',
       incorporationCertificate: new File(['incorporation'], 'incorporation.pdf', { type: 'application/pdf' }),
       taxCertificate: new File(['tax'], 'kra.pdf', { type: 'application/pdf' }),
       authorizedRepresentative: true

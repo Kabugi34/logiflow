@@ -42,6 +42,7 @@ export interface DistributorTrip {
   routeGeometry?: string | null;
   estimatedDurationSeconds?: number | null;
   driverId?: string;
+  driverName?: string;
   riderId?: string;
   vehicleId?: string;
   vehicleRegistration?: string;
@@ -129,10 +130,9 @@ export class DistributorTripService {
     return this.http.post<DistributorTrip>(API_ENDPOINTS.distributor.trips, draft);
   }
   assignDriver(tripId: string, driverId: string, vehicleId: string) {
-    return this.http.patch<DistributorTrip>(API_ENDPOINTS.distributor.tripAssignment(tripId), {
-      driverId,
-      vehicleId,
-    });
+    const body: { driverId: string; vehicleId?: string } = { driverId };
+    if (vehicleId) body.vehicleId = vehicleId;
+    return this.http.patch<DistributorTrip>(API_ENDPOINTS.distributor.tripAssignment(tripId), body);
   }
   dispatch(tripId: string) {
     return this.http.post<DistributorTrip>(API_ENDPOINTS.distributor.tripDispatch(tripId), {});

@@ -82,19 +82,28 @@ export class PaymentService {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly walletBalance = signal<number | null>(null);
+  readonly walletCollected = signal<number | null>(null);
+  readonly walletFee = signal<number | null>(null);
   readonly walletCurrency = signal('KES');
 
   loadWallet(): void {
     this.http
-      .get<{ payableBalance?: number | string; currency?: string }>(
+      .get<{
+        payableBalance?: number | string;
+        collected?: number | string;
+        platformFee?: number | string;
+        currency?: string;
+      }>(
         API_ENDPOINTS.payments.ledgerBalance,
       )
       .subscribe({
         next: (row) => {
-          const amount = typeof row.payableBalance === 'number'
-            ? row.payableBalance
-            : Number(row.payableBalance);
+          const amount = Number(row.payableBalance);
+          const collected = Number(row.collected);
+          const fee = Number(row.platformFee);
           this.walletBalance.set(Number.isFinite(amount) ? amount : null);
+          this.walletCollected.set(Number.isFinite(collected) ? collected : null);
+          this.walletFee.set(Number.isFinite(fee) ? fee : null);
           if (row.currency?.trim()) this.walletCurrency.set(row.currency.trim());
         },
         error: () => this.walletBalance.set(null),

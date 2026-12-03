@@ -37,6 +37,8 @@ export interface AccessRequestPayload {
   contactEmail: string;
   organizationEmail: string;
   phoneNumber: string;
+  password: string;
+  confirmPassword: string;
   incorporationCertificate: File;
   taxCertificate: File;
   authorizedRepresentative: boolean;
@@ -58,6 +60,8 @@ export class AuthApiService {
     form.append('personalEmail', payload.contactEmail.trim());
     form.append('organizationEmail', payload.organizationEmail.trim());
     form.append('phoneNumber', payload.phoneNumber.trim());
+    form.append('password', payload.password);
+    form.append('confirmPassword', payload.confirmPassword);
     form.append('incorporationCertificate', payload.incorporationCertificate);
     form.append('taxCertificate', payload.taxCertificate);
     form.append('authorizedRepresentative', String(payload.authorizedRepresentative));

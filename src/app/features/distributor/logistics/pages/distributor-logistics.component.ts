@@ -167,6 +167,32 @@ export class DistributorLogisticsComponent {
     ),
   );
 
+  protected readonly places = DELIVERY_PLACES;
+  protected readonly pickupPlaceId = signal('');
+  protected readonly dropoffPlaceId = signal('');
+
+  protected usePlace(kind: 'origin' | 'destination', placeId: string): void {
+    const place = DELIVERY_PLACES.find((item) => item.id === placeId);
+    if (kind === 'origin') this.pickupPlaceId.set(placeId);
+    else this.dropoffPlaceId.set(placeId);
+    if (!place) return;
+    if (kind === 'origin') {
+      this.tripForm.patchValue({
+        originName: place.name,
+        originAddress: place.address,
+        originLat: place.latitude,
+        originLng: place.longitude,
+      });
+      return;
+    }
+    this.tripForm.patchValue({
+      destinationName: this.tripForm.controls.destinationName.value.trim() || place.name,
+      destinationAddress: place.address,
+      destinationLat: place.latitude,
+      destinationLng: place.longitude,
+    });
+  }
+
   protected useOrder(orderId: string): void {
     const order = this.orderService.findById(orderId);
     if (!order) {
@@ -174,13 +200,14 @@ export class DistributorLogisticsComponent {
       return;
     }
     this.packReady.set(order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT');
+    this.dropoffPlaceId.set('');
     this.tripForm.patchValue({
       type: 'DELIVERY',
       orderId: order.id,
-      originName: this.tripForm.controls.originName.value.trim() || 'ngong 002',
-      originAddress: this.tripForm.controls.originAddress.value.trim() || 'P.O. Box 57511',
       destinationName: order.orderNumber || 'Customer',
       destinationAddress: order.destinationAddress || order.destinationName,
+      destinationLat: null,
+      destinationLng: null,
     });
   }
 
@@ -222,9 +249,17 @@ export class DistributorLogisticsComponent {
       this.tripFormError.set('Choose the paid customer order for this delivery.');
       return;
     }
+    const value = this.tripForm.getRawValue();
+    if (this.pin(value.originLat) == null || this.pin(value.originLng) == null) {
+      this.tripFormError.set('Choose a pickup place. The map pin is filled from that place.');
+      return;
+    }
+    if (this.pin(value.destinationLat) == null || this.pin(value.destinationLng) == null) {
+      this.tripFormError.set('Choose a drop-off place. The map pin is filled from that place.');
+      return;
+    }
     this.tripFormError.set('');
     this.pendingTripAction.set('create');
-    const value = this.tripForm.getRawValue();
     this.tripService
       .create({
         tripType: value.type,
@@ -270,8 +305,13 @@ export class DistributorLogisticsComponent {
     const tripId = this.selectedTripId();
     const driverId = this.selectedRiderId();
     const vehicleId = this.selectedVehicleId();
-    if (!tripId || !driverId || !vehicleId) {
-      this.assignmentMessage.set('Select a trip, an available driver, and an available vehicle.');
+    const hiring = this.fleetService.assignableDrivers().length === 0;
+    if (!tripId || !driverId || (!hiring && !vehicleId)) {
+      this.assignmentMessage.set(
+        hiring
+          ? 'Choose a MyDistro driver to hire.'
+          : 'Select a trip, an available driver, and an available vehicle.',
+      );
       return;
     }
     this.pendingTripAction.set('assign');
@@ -281,7 +321,11 @@ export class DistributorLogisticsComponent {
       .subscribe({
         next: () => {
           this.tripService.refresh();
-          this.assignmentMessage.set('Driver and vehicle assignment updated.');
+          this.assignmentMessage.set(
+            this.fleetService.assignableDrivers().length === 0
+              ? 'MyDistro driver hired. The delivery fee stays with MyDistro.'
+              : 'Driver and vehicle assignment updated.',
+          );
         },
         error: (error) =>
           this.assignmentMessage.set(
@@ -293,8 +337,13 @@ export class DistributorLogisticsComponent {
   protected dispatchSelectedTrip(): void {
     const tripId = this.selectedTripId();
     const trip = this.tripService.findById(tripId);
-    if (!tripId || !trip?.driverId || !trip.vehicleId || this.pendingTripAction()) {
-      this.assignmentMessage.set('Assign an available driver and vehicle before dispatch.');
+    const ownDrivers = this.fleetService.assignableDrivers().length > 0;
+    if (!tripId || !trip?.driverId || (ownDrivers && !trip.vehicleId) || this.pendingTripAction()) {
+      this.assignmentMessage.set(
+        ownDrivers
+          ? 'Assign an available driver and vehicle before dispatch.'
+          : 'Hire a MyDistro driver before dispatch.',
+      );
       return;
     }
     if (
@@ -384,3 +433,28 @@ export class DistributorLogisticsComponent {
     }
   }
 }
+
+interface DeliveryPlace {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+const DELIVERY_PLACES: DeliveryPlace[] = [
+  { id: 'mamboleo', name: 'Mamboleo warehouse', address: 'Mamboleo, Nairobi', latitude: -1.2195, longitude: 36.8864 },
+  { id: 'stamford', name: 'Stamford Bridge warehouse', address: 'Kasarani, Nairobi', latitude: -1.2258, longitude: 36.8985 },
+  { id: 'cbd', name: 'Nairobi CBD', address: 'City centre, Nairobi', latitude: -1.2864, longitude: 36.8172 },
+  { id: 'westlands', name: 'Westlands', address: 'Westlands, Nairobi', latitude: -1.2674, longitude: 36.8065 },
+  { id: 'kilimani', name: 'Kilimani', address: 'Kilimani, Nairobi', latitude: -1.2886, longitude: 36.7826 },
+  { id: 'ngong-road', name: 'Ngong Road', address: 'Ngong Road, Nairobi', latitude: -1.3008, longitude: 36.7832 },
+  { id: 'ngong-town', name: 'Ngong town', address: 'Ngong, Kajiado', latitude: -1.3571, longitude: 36.6566 },
+  { id: 'eastleigh', name: 'Eastleigh', address: 'Eastleigh, Nairobi', latitude: -1.2716, longitude: 36.848 },
+  { id: 'industrial', name: 'Industrial Area', address: 'Industrial Area, Nairobi', latitude: -1.3077, longitude: 36.8588 },
+  { id: 'upper-hill', name: 'Upper Hill', address: 'Upper Hill, Nairobi', latitude: -1.2994, longitude: 36.8148 },
+  { id: 'karen', name: 'Karen', address: 'Karen, Nairobi', latitude: -1.3194, longitude: 36.7088 },
+  { id: 'langata', name: 'Langata', address: 'Langata, Nairobi', latitude: -1.366, longitude: 36.738 },
+  { id: 'embakasi', name: 'Embakasi', address: 'Embakasi, Nairobi', latitude: -1.323, longitude: 36.894 },
+  { id: 'mombasa-road', name: 'Mombasa Road', address: 'Mombasa Road, Nairobi', latitude: -1.3235, longitude: 36.851 },
+];
