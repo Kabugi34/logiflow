@@ -30,7 +30,10 @@ export class LogisticsOverviewComponent {
   protected readonly createBusy = signal(false);
   protected readonly createMessage = signal('');
   protected readonly readyGroups = computed(() => {
-    const eligible = this.orders.orders().filter(order => order.status === 'ACCEPTED' && order.paymentStatus === 'PAID' && !!order.destinationWarehouseId && ['READY_FOR_PICKING', 'PICKING', 'READY_FOR_DISPATCH'].includes(order.fulfilmentStatus));
+    const alreadyOnATrip = new Set(this.logisticsService.trips()
+      .filter(trip => !['CANCELLED', 'COMPLETED', 'DELIVERED'].includes(trip.status))
+      .flatMap(trip => trip.purchaseOrderNumbers));
+    const eligible = this.orders.orders().filter(order => order.status === 'ACCEPTED' && order.paymentStatus === 'PAID' && !!order.destinationWarehouseId && ['READY_FOR_PICKING', 'PICKING', 'READY_FOR_DISPATCH'].includes(order.fulfilmentStatus) && !alreadyOnATrip.has(order.purchaseOrderNumber ?? ''));
     const groups = new Map<string, { destinationId: string; originId: string; orders: typeof eligible }>();
     for (const order of eligible) {
       const destination = order.destinationWarehouseId!;
@@ -138,6 +141,14 @@ export class LogisticsOverviewComponent {
       return;
     }
     if (this.createBusy()) return;
+    const alreadyOnATrip = new Set(this.logisticsService.trips()
+      .filter(trip => !['CANCELLED', 'COMPLETED', 'DELIVERED'].includes(trip.status))
+      .flatMap(trip => trip.purchaseOrderNumbers));
+    const repeat = group.orders.find(order => order.purchaseOrderNumber && alreadyOnATrip.has(order.purchaseOrderNumber));
+    if (repeat) {
+      this.createMessage.set(`${repeat.purchaseOrderNumber} is already on a trip. Open that trip and dispatch it.`);
+      return;
+    }
     const origin = this.warehouses.findById(group.originId);
     if (!origin) {
       this.createMessage.set('The origin warehouse linked to these goods could not be found.');
