@@ -31,7 +31,7 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
     this.resizeObserver.observe(this.mapElement().nativeElement);
     Leaflet.control.zoom({ position: 'topright' }).addTo(this.map);
     addMapBaseLayer(this.map);
-    addCurrentLocationControl(this.map);
+    addCurrentLocationControl(this.map, false);
     this.tripLayers = Leaflet.layerGroup().addTo(this.map);
     this.draw(this.trips(), this.selectedTripId());
   }
@@ -64,9 +64,13 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
     }
 
     const selectedRoute = trips.find(trip => trip.id === selectedTripId);
-    const pointsToFrame: Leaflet.LatLngTuple[] = selectedRoute
+    const selectedPoints: Leaflet.LatLngTuple[] = selectedRoute
       ? this.validRoute(selectedRoute.route).map(point => [point.latitude, point.longitude])
-      : trips.length === 1 ? allPoints : [];
+      : [];
+    const livePoints = trips
+      .filter(trip => trip.status === 'ONGOING' || trip.status === 'IN_TRANSIT' || trip.status === 'DELAYED')
+      .flatMap(trip => this.validRoute(trip.route).map(point => [point.latitude, point.longitude] as Leaflet.LatLngTuple));
+    const pointsToFrame = selectedPoints.length ? selectedPoints : livePoints.length ? livePoints : allPoints;
     if (pointsToFrame.length > 1) {
       this.map.fitBounds(Leaflet.latLngBounds(pointsToFrame), { padding: [30, 30], maxZoom: 12 });
     } else if (pointsToFrame.length === 1) {
