@@ -7,7 +7,7 @@ import { TripStatusComponent } from '../components/trip-status/trip-status.compo
 import { ManufacturerPurchaseOrderService } from '../../purchase-orders/purchase-order.service';
 import { ManufacturerWarehouseService } from '../../warehouses/warehouse.service';
 import { ManufacturerInventoryService } from '../../inventory/inventory.service';
-import { EMPTY, catchError, finalize, of, switchMap, throwError } from 'rxjs';
+import { EMPTY, catchError, concatMap, finalize, from, last, of, switchMap, throwError } from 'rxjs';
 
 @Component({
   selector: 'app-logistics-overview',
@@ -30,7 +30,7 @@ export class LogisticsOverviewComponent {
   protected readonly createBusy = signal(false);
   protected readonly createMessage = signal('');
   protected readonly readyGroups = computed(() => {
-    const eligible = this.orders.orders().filter(order => order.status === 'ACCEPTED' && order.paymentStatus === 'PAID' && order.fulfilmentStatus === 'READY_FOR_DISPATCH' && !!order.destinationWarehouseId);
+    const eligible = this.orders.orders().filter(order => order.status === 'ACCEPTED' && order.paymentStatus === 'PAID' && !!order.destinationWarehouseId && ['READY_FOR_PICKING', 'PICKING', 'READY_FOR_DISPATCH'].includes(order.fulfilmentStatus));
     const groups = new Map<string, { destinationId: string; originId: string; orders: typeof eligible }>();
     for (const order of eligible) {
       const destination = order.destinationWarehouseId!;
@@ -48,6 +48,10 @@ export class LogisticsOverviewComponent {
     return [...groups.entries()].map(([key, group]) => ({ key, ...group, label: this.warehouses.findById(group.destinationId)?.name ?? group.orders[0].destinationHub ?? group.destinationId, originLabel: this.warehouses.findById(group.originId)?.name ?? group.originId }));
   });
   protected readonly selectedGroup = computed(() => this.readyGroups().find(group => group.key === this.destinationId()));
+  protected readonly selectedGroupPacked = computed(() => {
+    const group = this.selectedGroup();
+    return !!group && group.orders.every(order => order.fulfilmentStatus === 'READY_FOR_DISPATCH');
+  });
 
   constructor() {
     effect(() => {
@@ -85,6 +89,47 @@ export class LogisticsOverviewComponent {
       warehouse?.city ?? order?.destinationWarehouse?.city,
       warehouse?.postalCode ?? order?.destinationWarehouse?.postalCode,
     ].filter(Boolean).join(', '));
+  }
+
+  protected packSelected(): void {
+    const group = this.selectedGroup();
+    if (!group || this.createBusy()) return;
+    const pending = group.orders.filter(order => order.fulfilmentStatus !== 'READY_FOR_DISPATCH');
+    if (!pending.length) {
+      this.createMessage.set('Packed. Create the trip, then assign a driver and dispatch.');
+      return;
+    }
+    this.createBusy.set(true);
+    this.createMessage.set('');
+    from(pending).pipe(
+      concatMap(order => {
+        const lines = order.lines.filter(line => line.purchaseOrderItemId);
+        if (!lines.length) {
+          return throwError(() => new Error('This purchase order has no lines that can be packed.'));
+        }
+        const picks = order.fulfilmentStatus === 'PICKING'
+          ? of(null)
+          : from(lines).pipe(
+              concatMap(line => this.orders.pickLine(order.id, line.purchaseOrderItemId!, line.requestedQuantity)),
+              last(),
+            );
+        return picks.pipe(switchMap(() => this.orders.packOrder(
+          order.id,
+          Math.max(1, order.packageCount ?? 1),
+          lines.map(line => ({
+            purchaseOrderItemId: line.purchaseOrderItemId!,
+            packedQuantity: line.requestedQuantity,
+          })),
+        )));
+      }),
+      finalize(() => this.createBusy.set(false)),
+    ).subscribe({
+      complete: () => {
+        this.orders.refresh();
+        this.createMessage.set('Packed. Create the trip, then assign a driver and dispatch.');
+      },
+      error: error => this.createMessage.set(error?.error?.message ?? error?.message ?? 'The order could not be packed.'),
+    });
   }
 
   protected createTrip(): void {
@@ -145,7 +190,7 @@ export class LogisticsOverviewComponent {
       next: trip => {
         this.createOpen.set(false);
         this.logisticsService.refresh();
-        this.createMessage.set(`Trip ${trip.tripNumber ?? trip.id} created for ${group.orders.length} ready order(s) going to ${destination.name ?? group.label}.`);
+        this.createMessage.set(`Trip ${trip.tripNumber ?? trip.id} created. Open it, assign a driver, then dispatch.`);
       },
       error: error => this.createMessage.set(error?.error?.message ?? 'Trip could not be created.'),
     });
