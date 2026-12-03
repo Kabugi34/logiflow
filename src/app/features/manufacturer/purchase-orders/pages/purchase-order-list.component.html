@@ -108,6 +108,12 @@
     </button>
   </div>
 
+  @if (orderService.error()) {
+    <p role="alert" class="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+      {{ orderService.error() }}
+    </p>
+  }
+
   @if (orderService.loading()) {
     <app-loading-skeleton [rows]="6" [columns]="7" />
   } @else {
