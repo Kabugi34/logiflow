@@ -2,7 +2,7 @@
 window.__LOGIFLOW_CONFIG__ = {
   mapboxAccessToken: '',
   darajaPaymentsEnabled: true,
-  paystackCardPaymentsEnabled: false,
+  paystackCardPaymentsEnabled: true,
   paystackMobileMoneyEnabled: false,
   ...(window.__LOGIFLOW_CONFIG__ || {}),
 };

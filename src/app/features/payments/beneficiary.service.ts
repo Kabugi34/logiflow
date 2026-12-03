@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_ENDPOINTS } from '../../core/api/api-endpoints';
@@ -30,6 +30,35 @@ export interface OrganizationBeneficiary {
   providerMode?: string;
   bankName?: string;
   createdAt?: string;
+}
+
+/** The bank and provider endpoints return a plain array. A wrapper is an error, not an empty list. */
+export function asBeneficiaryOptions(body: unknown): BeneficiaryOption[] {
+  if (!Array.isArray(body)) {
+    throw new Error('The payout option response was not a list.');
+  }
+  return body.filter((row): row is BeneficiaryOption => {
+    if (!row || typeof row !== 'object') return false;
+    const option = row as BeneficiaryOption;
+    return typeof option.code === 'string' && option.code.length > 0 && typeof option.name === 'string' && option.name.length > 0;
+  }).filter((option) => option.active !== false);
+}
+
+/** Status-specific message. The account number is removed so it is not kept in the error text. */
+export function payoutRequestMessage(error: unknown, fallback: string, accountNumber = ''): string {
+  let message = fallback;
+  if (error instanceof HttpErrorResponse) {
+    const serverMessage = typeof error.error?.message === 'string' ? error.error.message : '';
+    if (error.status === 401) message = 'Sign in again to manage payout accounts.';
+    else if (error.status === 403) message = serverMessage || 'You do not have permission to manage payout accounts.';
+    else if (error.status === 404) message = 'The payout account service was not found.';
+    else if (error.status === 503 || error.status === 502) message = serverMessage || 'Paystack could not provide payout options.';
+    else message = serverMessage || fallback;
+  } else if (error instanceof Error && error.message) {
+    message = error.message;
+  }
+  const secret = accountNumber.trim();
+  return secret ? message.split(secret).join('the account number') : message;
 }
 
 @Injectable({ providedIn: 'root' })
