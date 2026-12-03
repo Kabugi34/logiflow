@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { API_ENDPOINTS } from '../../../core/api/api-endpoints';
 import { ManufacturerFleetService } from '../fleet/fleet.service';
 import { FleetDriver, FleetVehicle } from '../fleet/fleet.models';
@@ -29,7 +29,7 @@ interface TripDto {
 export interface ManufacturerTripDraft {
   tripType: 'DELIVERY';
   origin: { name: string; address: string; latitude: number; longitude: number };
-  stops: Array<{ sequence: number; location: { name: string; address: string; latitude: number; longitude: number }; orderId: string }>;
+  stops: Array<{ sequence: number; location: { name: string; address: string; latitude: number; longitude: number }; purchaseOrderIds: string[] }>;
 }
 interface ApiPage<T> { content?: T[]; }
 
@@ -94,11 +94,19 @@ export class ManufacturerLogisticsService {
 
   readonly metrics = computed(() => ({
     activeTrips: this.trips().filter(trip => ['SCHEDULED', 'ONGOING', 'IN_TRANSIT', 'DELAYED'].includes(trip.status)).length,
-    availableDrivers: this.fleetService.drivers().filter(driver => driver.accountStatus === 'ACTIVE' && driver.operationalStatus === 'AVAILABLE' && !driver.currentTripId).length,
+    availableDrivers: this.fleetService.drivers().filter(driver =>
+      driver.accountStatus === 'ACTIVE' && driver.operationalStatus === 'AVAILABLE'
+      && !driver.currentTripId && !this.hasActiveTrip(driver.id)).length,
     delayedTrips: this.trips().filter(trip => trip.status === 'DELAYED').length,
   }));
 
   findTripById(id: string): LogisticsTrip | undefined { return this.trips().find(trip => trip.id === id); }
+  private hasActiveTrip(driverId: string, exceptTripId?: string): boolean {
+    return this.trips().some(trip => trip.id !== exceptTripId
+      && trip.driverId === driverId
+      && ['SCHEDULED', 'ONGOING', 'IN_TRANSIT', 'DELAYED'].includes(trip.status));
+  }
+
   driversForTrip(trip: LogisticsTrip): FleetDriver[] {
     const busy = new Set(this.trips()
       .filter(other => other.id !== trip.id && ['SCHEDULED', 'ONGOING', 'IN_TRANSIT', 'DELAYED'].includes(other.status))
@@ -106,7 +114,8 @@ export class ManufacturerLogisticsService {
       .filter((id): id is string => !!id));
     return this.fleetService.drivers().filter(driver =>
       driver.id === trip.driverId
-      || (driver.accountStatus === 'ACTIVE' && !busy.has(driver.id) && !driver.currentTripId));
+      || (driver.accountStatus === 'ACTIVE' && driver.operationalStatus === 'AVAILABLE'
+        && !busy.has(driver.id) && !driver.currentTripId));
   }
   vehiclesForTrip(trip: LogisticsTrip, driverId: string): FleetVehicle[] {
     const busy = new Set(this.trips()
@@ -126,7 +135,9 @@ export class ManufacturerLogisticsService {
     return this.http.post<TripDto>(API_ENDPOINTS.manufacturer.trips, draft);
   }
   dispatch(tripId: string): Observable<TripDto> {
-    return this.http.post<TripDto>(API_ENDPOINTS.manufacturer.tripDispatch(tripId), {});
+    return this.http.post<TripDto>(API_ENDPOINTS.manufacturer.tripDispatch(tripId), {}).pipe(
+      tap(() => this.fleetService.refresh()),
+    );
   }
   pingDriver(tripId: string): Observable<unknown> { return this.http.post(API_ENDPOINTS.manufacturer.tripDriverPing(tripId), {}); }
   proposeReroute(tripId: string): Observable<unknown> { return this.http.post(API_ENDPOINTS.manufacturer.tripRerouteProposals(tripId), {}); }

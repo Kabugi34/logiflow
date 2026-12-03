@@ -14,8 +14,8 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
   readonly selectTrip = output<string>();
   private readonly mapElement = viewChild.required<ElementRef<HTMLDivElement>>('mapElement');
   private map?: Leaflet.Map;
+  private tripLayers?: Leaflet.LayerGroup;
   private resizeObserver?: ResizeObserver;
-  private readonly drawn: Leaflet.Layer[] = [];
 
   constructor() {
     effect(() => {
@@ -32,23 +32,25 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
     Leaflet.control.zoom({ position: 'topright' }).addTo(this.map);
     addMapBaseLayer(this.map);
     addCurrentLocationControl(this.map);
+    this.tripLayers = Leaflet.layerGroup().addTo(this.map);
     this.draw(this.trips(), this.selectedTripId());
   }
 
   private draw(trips: LogisticsTrip[], selectedTripId: string | null): void {
-    if (!this.map) return;
-    for (const layer of this.drawn) layer.remove();
-    this.drawn.length = 0;
+    if (!this.map || !this.tripLayers) return;
+    this.tripLayers.clearLayers();
     const allPoints: Leaflet.LatLngTuple[] = [];
     for (const trip of trips) {
-      const points = trip.route.filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude) && !(point.latitude === 0 && point.longitude === 0));
+      const points = this.validRoute(trip.route);
+      if (!points.length) continue;
       const route = points.map(point => [point.latitude, point.longitude] as Leaflet.LatLngTuple);
-      if (!route.length) continue;
       allPoints.push(...route);
       const inTransit = trip.status === 'ONGOING' || trip.status === 'IN_TRANSIT';
-      const routeColor = trip.status === 'DELIVERED' || trip.status === 'COMPLETED' ? '#10b981' : trip.status === 'DELAYED' ? '#f97316' : inTransit ? '#0f766e' : '#2563eb';
+      const routeColor = trip.status === 'DELIVERED' || trip.status === 'COMPLETED'
+        ? '#10b981'
+        : trip.status === 'DELAYED' ? '#f97316' : inTransit ? '#0f766e' : '#2563eb';
       if (route.length > 1) {
-        this.drawn.push(Leaflet.polyline(route, { color: routeColor, weight: trip.id === selectedTripId ? 5 : 3, opacity: 0.9 }).addTo(this.map));
+        Leaflet.polyline(route, { color: routeColor, weight: trip.id === selectedTripId ? 5 : 3, opacity: 0.9 }).addTo(this.tripLayers);
       }
       const marker = Leaflet.circleMarker(route[0], {
         radius: trip.id === selectedTripId ? 7 : 5,
@@ -58,17 +60,32 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
         fillOpacity: 1
       }).bindPopup(`<strong>${trip.driver}</strong><br>${inTransit ? 'In transit' : trip.status}<br>${points.map(point => point.label).filter(Boolean).join(' → ')}`);
       marker.on('click', () => this.selectTrip.emit(trip.id));
-      this.drawn.push(marker.addTo(this.map));
+      marker.addTo(this.tripLayers);
     }
-    if (allPoints.length > 1 && trips.length < 2) {
-      this.map.fitBounds(Leaflet.latLngBounds(allPoints), { padding: [30, 30], maxZoom: 11 });
-    } else if (!allPoints.length) {
+
+    const selectedRoute = trips.find(trip => trip.id === selectedTripId);
+    const pointsToFrame: Leaflet.LatLngTuple[] = selectedRoute
+      ? this.validRoute(selectedRoute.route).map(point => [point.latitude, point.longitude])
+      : trips.length === 1 ? allPoints : [];
+    if (pointsToFrame.length > 1) {
+      this.map.fitBounds(Leaflet.latLngBounds(pointsToFrame), { padding: [30, 30], maxZoom: 12 });
+    } else if (pointsToFrame.length === 1) {
+      this.map.setView(pointsToFrame[0], 12);
+    } else {
       this.map.setView(KENYA_MAP_CENTER, 7);
     }
+    this.map.invalidateSize();
+  }
+
+  private validRoute(route: LogisticsTrip['route']): LogisticsTrip['route'] {
+    return route.filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+      && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180
+      && (point.latitude !== 0 || point.longitude !== 0));
   }
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
+    this.tripLayers?.clearLayers();
     this.map?.remove();
   }
 }

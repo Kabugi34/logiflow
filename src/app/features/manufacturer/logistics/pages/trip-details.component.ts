@@ -60,7 +60,7 @@ export class TripDetailsComponent {
     this.busy.set(true);
     this.feedback.set('Dispatching trip…');
     this.logisticsService.dispatch(trip.id).pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: () => { this.logisticsService.refresh(); this.feedback.set('Trip is in transit. The route is on the map, the driver has it on the phone, and the distributor has the delivery code.'); },
+      next: () => { this.logisticsService.refresh(); this.feedback.set('Trip is in transit. The route is on the map, the driver has it on the phone, and the distributor has the delivery code. The driver and vehicle stay unavailable until the trip is completed.'); },
       error: error => this.feedback.set(error?.error?.message ?? 'Trip could not be dispatched.'),
     });
   }

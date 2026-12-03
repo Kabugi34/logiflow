@@ -74,8 +74,10 @@ describe('DistributorProcurementService', () => {
     httpTesting.expectOne(API_ENDPOINTS.distributor.purchaseOrders).flush([]);
   });
 
-  it('allows published products into centralized checkout without legacy authorization approval', () => {
+  it('keeps published products out of centralized checkout until authorization is approved', () => {
     expect(authorizationStatus()).toBe('NONE');
+    expect(service.checkoutProducts()).toEqual([]);
+    authorizationStatus.set('APPROVED');
     expect(service.checkoutProducts().map((product) => product.productId)).toEqual(['product-1']);
   });
 
