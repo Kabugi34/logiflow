@@ -16,4 +16,5 @@ export interface LogisticsTrip {
   driverId: string | null;
   vehicleId: string | null;
   type: string;
+  purchaseOrderNumbers: string[];
 }

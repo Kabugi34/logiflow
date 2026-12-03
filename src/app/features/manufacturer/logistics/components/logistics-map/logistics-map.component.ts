@@ -19,9 +19,9 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      this.trips();
-      this.selectedTripId();
-      this.renderTrips();
+      const trips = this.trips();
+      const selectedTripId = this.selectedTripId();
+      if (this.map) this.draw(trips, selectedTripId);
     });
   }
 
@@ -33,51 +33,54 @@ export class LogisticsMapComponent implements AfterViewInit, OnDestroy {
     addMapBaseLayer(this.map);
     addCurrentLocationControl(this.map);
     this.tripLayers = Leaflet.layerGroup().addTo(this.map);
-    this.renderTrips();
+    this.draw(this.trips(), this.selectedTripId());
   }
 
-  private renderTrips(): void {
+  private draw(trips: LogisticsTrip[], selectedTripId: string | null): void {
     if (!this.map || !this.tripLayers) return;
     this.tripLayers.clearLayers();
-    const trips = this.trips();
-    const selectedId = this.selectedTripId();
-    const selectedTrip = trips.find(trip => trip.id === selectedId);
     const allPoints: Leaflet.LatLngTuple[] = [];
     for (const trip of trips) {
-      const route = this.validRoute(trip.route);
-      if (!route.length) continue;
+      const points = this.validRoute(trip.route);
+      if (!points.length) continue;
+      const route = points.map(point => [point.latitude, point.longitude] as Leaflet.LatLngTuple);
       allPoints.push(...route);
-      const routeColor = trip.status === 'DELIVERED' ? '#10b981' : trip.status === 'DELAYED' ? '#f97316' : '#2563eb';
+      const inTransit = trip.status === 'ONGOING' || trip.status === 'IN_TRANSIT';
+      const routeColor = trip.status === 'DELIVERED' || trip.status === 'COMPLETED'
+        ? '#10b981'
+        : trip.status === 'DELAYED' ? '#f97316' : inTransit ? '#0f766e' : '#2563eb';
       if (route.length > 1) {
-        Leaflet.polyline(route, { color: routeColor, weight: trip.id === selectedId ? 4 : 2.5, opacity: 0.82 }).addTo(this.tripLayers);
+        Leaflet.polyline(route, { color: routeColor, weight: trip.id === selectedTripId ? 5 : 3, opacity: 0.9 }).addTo(this.tripLayers);
       }
       const marker = Leaflet.circleMarker(route[0], {
-        radius: trip.id === selectedId ? 7 : 5,
+        radius: trip.id === selectedTripId ? 7 : 5,
         color: '#ffffff',
         weight: 2,
         fillColor: routeColor,
         fillOpacity: 1
-      }).bindPopup(`<strong>${trip.driver}</strong><br>${trip.id}<br>${trip.currentLocation}`);
+      }).bindPopup(`<strong>${trip.driver}</strong><br>${inTransit ? 'In transit' : trip.status}<br>${points.map(point => point.label).filter(Boolean).join(' → ')}`);
       marker.on('click', () => this.selectTrip.emit(trip.id));
       marker.addTo(this.tripLayers);
     }
 
-    this.map.setView(KENYA_MAP_CENTER, 7);
-    const pointsToFrame = selectedTrip ? this.validRoute(selectedTrip.route) : allPoints;
+    const selectedRoute = trips.find(trip => trip.id === selectedTripId);
+    const pointsToFrame: Leaflet.LatLngTuple[] = selectedRoute
+      ? this.validRoute(selectedRoute.route).map(point => [point.latitude, point.longitude])
+      : trips.length === 1 ? allPoints : [];
     if (pointsToFrame.length > 1) {
       this.map.fitBounds(Leaflet.latLngBounds(pointsToFrame), { padding: [30, 30], maxZoom: 12 });
     } else if (pointsToFrame.length === 1) {
       this.map.setView(pointsToFrame[0], 12);
+    } else {
+      this.map.setView(KENYA_MAP_CENTER, 7);
     }
     this.map.invalidateSize();
   }
 
-  private validRoute(route: LogisticsTrip['route']): Leaflet.LatLngTuple[] {
-    return route
-      .filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
-        && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180
-        && (point.latitude !== 0 || point.longitude !== 0))
-      .map(point => [point.latitude, point.longitude] as Leaflet.LatLngTuple);
+  private validRoute(route: LogisticsTrip['route']): LogisticsTrip['route'] {
+    return route.filter(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+      && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180
+      && (point.latitude !== 0 || point.longitude !== 0));
   }
 
   ngOnDestroy(): void {

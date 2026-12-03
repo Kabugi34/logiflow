@@ -24,7 +24,11 @@ export class TripDetailsComponent {
   protected readonly availableDrivers = computed(() => { const trip = this.trip(); return trip ? this.logisticsService.driversForTrip(trip) : []; });
   protected readonly availableVehicles = computed(() => { const trip = this.trip(); return trip ? this.logisticsService.vehiclesForTrip(trip, this.driverId()) : []; });
   protected readonly canAssign = computed(() => ['SCHEDULED', 'DELAYED'].includes(this.trip()?.status ?? ''));
-  protected readonly canDispatch = computed(() => this.trip()?.status === 'SCHEDULED' && !!this.trip()?.driverId && !!this.trip()?.vehicleId);
+  protected readonly assignmentSaved = computed(() => {
+    const trip = this.trip();
+    return !!trip?.driverId && !!trip.vehicleId && trip.driverId === this.driverId() && trip.vehicleId === this.vehicleId();
+  });
+  protected readonly canDispatch = computed(() => this.trip()?.status === 'SCHEDULED' && this.assignmentSaved());
 
   constructor() {
     effect(() => {
@@ -44,7 +48,7 @@ export class TripDetailsComponent {
     this.logisticsService.assignResources(trip.id, driverId, vehicleId).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         this.logisticsService.refresh();
-        this.feedback.set('Driver and vehicle assigned. Start the trip when dispatch is ready.');
+        this.feedback.set('Driver and vehicle saved. Dispatch the trip to put it in transit.');
       },
       error: error => this.feedback.set(error?.error?.message ?? 'Assignment failed. Confirm the driver and vehicle are available, then try again.'),
     });
@@ -54,10 +58,10 @@ export class TripDetailsComponent {
     const trip = this.trip();
     if (!trip || !this.canDispatch() || this.busy()) return;
     this.busy.set(true);
-    this.feedback.set('Starting trip…');
+    this.feedback.set('Dispatching trip…');
     this.logisticsService.dispatch(trip.id).pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: () => { this.logisticsService.refresh(); this.feedback.set('Trip dispatched. The driver and vehicle remain unavailable until the trip is completed.'); },
-      error: error => this.feedback.set(error?.error?.message ?? 'Trip could not be started.'),
+      next: () => { this.logisticsService.refresh(); this.feedback.set('Trip is in transit. The route is on the map, the driver has it on the phone, and the distributor has the delivery code. The driver and vehicle stay unavailable until the trip is completed.'); },
+      error: error => this.feedback.set(error?.error?.message ?? 'Trip could not be dispatched.'),
     });
   }
 }

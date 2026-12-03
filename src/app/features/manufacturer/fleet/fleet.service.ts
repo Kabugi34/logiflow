@@ -89,7 +89,7 @@ export class ManufacturerFleetService {
   }
 
   updateVehicleStatusApi(vehicleId: string, condition: VehicleCondition): Observable<unknown> {
-    const status = condition === 'READY' ? 'AVAILABLE' : condition;
+    const status = condition === 'READY' ? 'ACTIVE' : condition === 'OUT_OF_SERVICE' ? 'INACTIVE' : condition;
     return this.http.patch(API_ENDPOINTS.manufacturer.vehicleStatus(vehicleId), { status }).pipe(tap(() => this.refresh()));
   }
 
@@ -113,7 +113,8 @@ export class ManufacturerFleetService {
 
   private mapVehicle(row: VehicleDto): FleetVehicle {
     const status = row.status ?? 'AVAILABLE';
-    return { id: row.id, plate: row.plate ?? row.registrationNumber ?? '', type: row.type ?? row.model ?? '', maxWeightCapacity: row.maxWeightCapacity ?? 0, condition: row.condition ?? (status === 'MAINTENANCE' || status === 'OUT_OF_SERVICE' ? status : 'READY'), assignedDriverId: row.driverId ?? null, currentTripId: row.activeTripId ?? null };
+    const condition = status === 'MAINTENANCE' ? 'MAINTENANCE' : status === 'ACTIVE' || status === 'AVAILABLE' || status === 'READY' ? 'READY' : 'OUT_OF_SERVICE';
+    return { id: row.id, plate: row.plate ?? row.registrationNumber ?? '', type: row.type ?? row.model ?? '', maxWeightCapacity: row.maxWeightCapacity ?? 0, condition, assignedDriverId: row.driverId ?? null, currentTripId: row.activeTripId ?? null };
   }
 
   readonly driverMetrics = computed(() => {

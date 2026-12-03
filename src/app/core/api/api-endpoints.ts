@@ -184,6 +184,8 @@ export const API_ENDPOINTS = {
       `${API_CONFIG.apiRoot}/stock/items/${encodeURIComponent(id)}/movements`,
     orderPick: (id: string) =>
       `${API_CONFIG.baseUrl}/orders/${encodeURIComponent(id)}/warehouse/pick`,
+    orderPickAll: (id: string) =>
+      `${API_CONFIG.baseUrl}/orders/${encodeURIComponent(id)}/warehouse/pick-all`,
     orderPack: (id: string) =>
       `${API_CONFIG.baseUrl}/orders/${encodeURIComponent(id)}/warehouse/pack`,
   },

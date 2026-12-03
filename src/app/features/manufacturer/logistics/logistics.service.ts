@@ -18,7 +18,10 @@ interface TripDto {
   driver?: { id?: string; fullName?: string } | string | null;
   vehicle?: { id?: string; registrationNumber?: string; plate?: string } | string | null;
   origin?: { name?: string; address?: string; latitude?: number; longitude?: number };
-  stops?: Array<{ id?: string; sequence?: number; location?: { name?: string; address?: string; latitude?: number; longitude?: number }; status?: string }>;
+  riderId?: string | null;
+  driverName?: string | null;
+  vehicleRegistration?: string | null;
+  stops?: Array<{ id?: string; sequence?: number; location?: { name?: string; address?: string; latitude?: number; longitude?: number }; status?: string; purchaseOrderNumbers?: string[] }>;
   shipmentIds?: string[];
   itemsOnBoard?: unknown[];
   [key: string]: unknown;
@@ -60,7 +63,7 @@ export class ManufacturerLogisticsService {
   }
 
   private mapTrip(row: TripDto): LogisticsTrip {
-    const driverId = row.driverId ?? (typeof row.driver === 'object' ? row.driver?.id : null) ?? null;
+    const driverId = row.driverId ?? row.riderId ?? (typeof row.driver === 'object' ? row.driver?.id : null) ?? null;
     const vehicleId = row.vehicleId ?? (typeof row.vehicle === 'object' ? row.vehicle?.id : null) ?? null;
     const driver = this.fleetService.findDriver(driverId ?? '');
     const vehicle = this.fleetService.findVehicle(vehicleId ?? '');
@@ -77,9 +80,10 @@ export class ManufacturerLogisticsService {
       type: row.tripType ?? row.type ?? 'DELIVERY',
       driverId,
       vehicleId,
-      driver: driver?.name ?? (typeof row.driver === 'string' ? row.driver : 'Unassigned'),
-      vehicle: vehicle?.plate ?? vehicle?.type ?? (typeof row.vehicle === 'string' ? row.vehicle : 'Unassigned'),
+      driver: driver?.name ?? row.driverName ?? (typeof row.driver === 'string' ? row.driver : 'Unassigned'),
+      vehicle: vehicle?.plate ?? row.vehicleRegistration ?? vehicle?.type ?? (typeof row.vehicle === 'string' ? row.vehicle : 'Unassigned'),
       shipmentIds: row.shipmentIds ?? [],
+      purchaseOrderNumbers: (row.stops ?? []).flatMap(stop => stop.purchaseOrderNumbers ?? []),
       totalStops: row.stops?.length ?? 0,
       completedStops: row.stops?.filter(stop => ['COMPLETED', 'DELIVERED'].includes(String(stop.status).toUpperCase())).length ?? 0,
       status: logisticsStatus,
@@ -92,7 +96,7 @@ export class ManufacturerLogisticsService {
     activeTrips: this.trips().filter(trip => ['SCHEDULED', 'ONGOING', 'IN_TRANSIT', 'DELAYED'].includes(trip.status)).length,
     availableDrivers: this.fleetService.drivers().filter(driver =>
       driver.accountStatus === 'ACTIVE' && driver.operationalStatus === 'AVAILABLE'
-      && !driver.currentTripId && !this.hasActiveTrip(driver.id)),
+      && !driver.currentTripId && !this.hasActiveTrip(driver.id)).length,
     delayedTrips: this.trips().filter(trip => trip.status === 'DELAYED').length,
   }));
 
@@ -104,18 +108,24 @@ export class ManufacturerLogisticsService {
   }
 
   driversForTrip(trip: LogisticsTrip): FleetDriver[] {
+    const busy = new Set(this.trips()
+      .filter(other => other.id !== trip.id && ['SCHEDULED', 'ONGOING', 'IN_TRANSIT', 'DELAYED'].includes(other.status))
+      .map(other => other.driverId)
+      .filter((id): id is string => !!id));
     return this.fleetService.drivers().filter(driver =>
       driver.id === trip.driverId
       || (driver.accountStatus === 'ACTIVE' && driver.operationalStatus === 'AVAILABLE'
-        && !driver.currentTripId && !this.hasActiveTrip(driver.id, trip.id)));
+        && !busy.has(driver.id) && !driver.currentTripId));
   }
   vehiclesForTrip(trip: LogisticsTrip, driverId: string): FleetVehicle[] {
-    return this.fleetService.vehicles().filter(vehicle => vehicle.condition === 'READY'
-      && (!vehicle.currentTripId || vehicle.currentTripId === trip.id)
-      && !this.trips().some(activeTrip => activeTrip.id !== trip.id
-        && activeTrip.vehicleId === vehicle.id
-        && ['SCHEDULED', 'ONGOING', 'IN_TRANSIT', 'DELAYED'].includes(activeTrip.status))
-      && (!vehicle.assignedDriverId || vehicle.assignedDriverId === driverId || vehicle.id === trip.vehicleId));
+    const busy = new Set(this.trips()
+      .filter(other => other.id !== trip.id && ['SCHEDULED', 'ONGOING', 'IN_TRANSIT', 'DELAYED'].includes(other.status))
+      .map(other => other.vehicleId)
+      .filter((id): id is string => !!id));
+    return this.fleetService.vehicles().filter(vehicle =>
+      vehicle.id === trip.vehicleId
+      || (vehicle.condition === 'READY' && !busy.has(vehicle.id) && !vehicle.currentTripId
+        && (!vehicle.assignedDriverId || vehicle.assignedDriverId === driverId)));
   }
 
   assignResources(tripId: string, driverId: string, vehicleId: string): Observable<TripDto> {

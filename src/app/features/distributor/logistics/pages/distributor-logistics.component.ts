@@ -41,6 +41,7 @@ export class DistributorLogisticsComponent {
   );
   protected readonly createTripOpen = signal(false);
   protected readonly tripFormError = signal('');
+  protected readonly pickReady = signal(false);
   protected readonly packReady = signal(false);
   protected readonly selectedRiderId = signal('');
   protected readonly selectedVehicleId = signal('');
@@ -199,6 +200,7 @@ export class DistributorLogisticsComponent {
       this.tripForm.patchValue({ orderId: '' });
       return;
     }
+    this.pickReady.set(order.status === 'READY_TO_PACK' || order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT');
     this.packReady.set(order.status === 'AWAITING_DISPATCH' || order.status === 'IN_TRANSIT');
     this.dropoffPlaceId.set('');
     this.tripForm.patchValue({
@@ -211,6 +213,31 @@ export class DistributorLogisticsComponent {
     });
   }
 
+  protected pickSelectedOrder(): void {
+    if (this.pendingTripAction()) return;
+    const orderId = this.tripForm.controls.orderId.value;
+    if (!orderId) {
+      this.tripFormError.set('Choose the paid order before picking it.');
+      return;
+    }
+    this.tripFormError.set('');
+    this.pendingTripAction.set('pick');
+    this.orderService
+      .pickForDriver(orderId)
+      .pipe(finalize(() => this.pendingTripAction.set('')))
+      .subscribe({
+        next: status => {
+          const picked = status === 'READY_TO_PACK' || status === 'AWAITING_DISPATCH' || status === 'IN_TRANSIT';
+          this.pickReady.set(picked);
+          this.tripFormError.set(picked ? '' : 'Not every line was picked.');
+        },
+        error: (error) =>
+          this.tripFormError.set(
+            error?.error?.message ?? error?.message ?? 'The order could not be picked.',
+          ),
+      });
+  }
+
   protected packSelectedOrder(): void {
     if (this.pendingTripAction()) return;
     const orderId = this.tripForm.controls.orderId.value;
@@ -218,10 +245,14 @@ export class DistributorLogisticsComponent {
       this.tripFormError.set('Choose the paid order before packing it.');
       return;
     }
+    if (!this.pickReady()) {
+      this.tripFormError.set('Pick the order before packing it.');
+      return;
+    }
     this.tripFormError.set('');
     this.pendingTripAction.set('pack');
     this.orderService
-      .prepareForDriver(orderId)
+      .packForDriver(orderId)
       .pipe(finalize(() => this.pendingTripAction.set('')))
       .subscribe({
         next: () => {
@@ -247,6 +278,10 @@ export class DistributorLogisticsComponent {
     }
     if (this.tripForm.controls.type.value === 'DELIVERY' && !this.tripForm.controls.orderId.value) {
       this.tripFormError.set('Choose the paid customer order for this delivery.');
+      return;
+    }
+    if (this.tripForm.controls.type.value === 'DELIVERY' && !this.packReady()) {
+      this.tripFormError.set('Pick and pack the order before creating the trip.');
       return;
     }
     const value = this.tripForm.getRawValue();
@@ -316,14 +351,14 @@ export class DistributorLogisticsComponent {
     }
     this.pendingTripAction.set('assign');
     this.tripService
-      .assignDriver(tripId, driverId, vehicleId)
+      .assignDriver(tripId, driverId, hiring ? '' : vehicleId)
       .pipe(finalize(() => this.pendingTripAction.set('')))
       .subscribe({
         next: () => {
           this.tripService.refresh();
           this.assignmentMessage.set(
             this.fleetService.assignableDrivers().length === 0
-              ? 'MyDistro driver hired. The delivery fee stays with MyDistro.'
+              ? 'MyDistro driver hired. The super admin was notified to assign a vehicle, which dispatches this trip.'
               : 'Driver and vehicle assignment updated.',
           );
         },
