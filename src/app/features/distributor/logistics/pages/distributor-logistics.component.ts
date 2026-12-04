@@ -112,7 +112,7 @@ export class DistributorLogisticsComponent {
         route: order.route,
         currentRouteIndex: order.currentRouteIndex,
       }))
-      .filter((order) => !['FULFILLED', 'CANCELLED', 'REJECTED'].includes(order.status)),
+        .filter((order) => !['CANCELLED', 'REJECTED'].includes(order.status)),
   );
 
   readonly outboundOrders = computed(() =>
@@ -444,12 +444,15 @@ export class DistributorLogisticsComponent {
   }
 
   private inboundStatus(order: DistributorPurchaseOrder): InboundLogisticsOrder['status'] {
-    if (order.status === 'FULFILLED' || order.fulfilmentStatus === 'FULFILLED') return 'FULFILLED';
+    if (order.status === 'FULFILLED' || order.fulfilmentStatus === 'FULFILLED'
+      || order.tripStatus === 'COMPLETED'
+      || order.shipmentStatus === 'DELIVERED' || order.shipmentStatus === 'RECEIVED'
+      || order.fulfilmentStatus === 'DELIVERED' || order.fulfilmentStatus === 'RECEIVED') {
+      return 'FULFILLED';
+    }
     if (order.tripStatus === 'ONGOING' || order.tripStatus === 'DELAYED' || order.shipmentStatus === 'IN_TRANSIT' || order.fulfilmentStatus === 'IN_TRANSIT') {
       return 'IN_TRANSIT';
     }
-    if (order.shipmentStatus === 'RECEIVED' || order.fulfilmentStatus === 'RECEIVED') return 'RECEIVED';
-    if (order.shipmentStatus === 'DELIVERED' || order.fulfilmentStatus === 'DELIVERED') return 'DELIVERED';
     if (order.status === 'SUBMITTED' || order.status === 'APPROVED' || order.status === 'CANCELLED' || order.status === 'REJECTED') {
       return order.status;
     }

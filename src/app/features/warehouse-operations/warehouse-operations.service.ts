@@ -29,9 +29,10 @@ interface ApiShipment {
   purchaseOrderNumber: string;
   purchaseOrderStatus?: string;
   status: string;
+  supplierOrganizationName?: string | null;
   manufacturerOrganizationName?: string | null;
   manufacturerName?: string | null;
-  receiptLines: {
+  receiptLines?: {
     purchaseOrderItemId: string;
     stockItemId: string;
     productName: string;
@@ -477,7 +478,7 @@ export class WarehouseOperationsService {
   }
 
   private toReceipt(shipment: ApiShipment): WarehouseReceipt {
-    const lines: WarehouseReceiptLine[] = shipment.receiptLines.map((line) => ({
+    const lines: WarehouseReceiptLine[] = (shipment.receiptLines ?? []).map((line) => ({
       purchaseOrderItemId: line.purchaseOrderItemId,
       stockItemId: line.stockItemId,
       product: line.productName,
@@ -493,7 +494,10 @@ export class WarehouseOperationsService {
       shipmentId: shipment.id,
       shipmentStatus: shipment.status,
       reference: shipment.purchaseOrderNumber,
-      manufacturerName: shipment.manufacturerOrganizationName ?? shipment.manufacturerName ?? undefined,
+      manufacturerName: shipment.supplierOrganizationName
+        ?? shipment.manufacturerOrganizationName
+        ?? shipment.manufacturerName
+        ?? undefined,
       sku: '',
       product: lines.map((line) => line.product).join(', '),
       expected: lines.reduce((sum, line) => sum + line.expected, 0),
