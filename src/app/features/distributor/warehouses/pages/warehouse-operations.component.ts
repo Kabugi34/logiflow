@@ -380,6 +380,14 @@ export class WarehouseOperationsComponent {
     return receipt.status === 'PENDING' && !this.receiptUnavailableReason(receipt);
   }
 
+  protected receiptStatus(receipt: WarehouseReceipt): 'Pending' | 'Fulfilled' | 'Received' {
+    if (receipt.status === 'RECEIVED') return 'Received';
+    if (receipt.purchaseOrderStatus === 'FULFILLED' || receipt.shipmentStatus === 'DELIVERED') {
+      return 'Fulfilled';
+    }
+    return 'Pending';
+  }
+
   protected confirmPutAway(): void {
     const sku = this.adjustmentSku();
     if (!sku || this.putAwayForm.invalid) {
