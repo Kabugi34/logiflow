@@ -28,7 +28,7 @@
       Payments are available only in an authenticated organization workspace.
     </p>
   } @else {
-    @if (!isManufacturer() && payments.walletBalance() !== null) {
+    @if (payments.walletBalance() !== null) {
       <section class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
         <p class="text-[10px] font-medium uppercase tracking-wide text-emerald-700">Wallet</p>
         <p class="mt-1 text-2xl font-semibold text-emerald-950">
@@ -36,7 +36,7 @@
         </p>
         <dl class="mt-3 grid gap-1 text-xs text-emerald-900 sm:grid-cols-3">
           <div>
-            <dt class="text-emerald-700">Collected</dt>
+            <dt class="text-emerald-700">Received</dt>
             <dd class="font-medium">{{ (payments.walletCollected() ?? payments.walletBalance()) | currency: payments.walletCurrency() : 'symbol' : '1.0-2' }}</dd>
           </div>
           <div>
@@ -49,7 +49,11 @@
           </div>
         </dl>
         <p class="mt-2 text-xs text-emerald-800">
-          Customer payments are collected by MyDistro first. Your wallet is the share left after the goods fee.
+          @if (isManufacturer()) {
+            Distributor checkout is collected by MyDistro. Your wallet is what remains after the commission.
+          } @else {
+            Customer payments are collected by MyDistro first. Your wallet is the share left after the goods fee.
+          }
         </p>
       </section>
     }

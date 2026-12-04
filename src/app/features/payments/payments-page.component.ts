@@ -39,7 +39,7 @@ export class PaymentsPageComponent {
   constructor() {
     if (this.organizationType() === 'MANUFACTURER' || this.organizationType() === 'DISTRIBUTOR') {
       this.refreshTransactions();
-      if (this.organizationType() === 'DISTRIBUTOR') this.payments.loadWallet();
+      this.payments.loadWallet();
     }
   }
 
@@ -47,7 +47,7 @@ export class PaymentsPageComponent {
     const organizationType = this.organizationType();
     if (organizationType) {
       this.payments.refreshTransactions(this.orderType(), organizationType);
-      if (organizationType === 'DISTRIBUTOR') this.payments.loadWallet();
+      this.payments.loadWallet();
     }
   }
 
