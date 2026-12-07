@@ -1,5 +1,5 @@
 <header
-  class="flex h-16 shrink-0 items-center justify-end gap-2 border-b border-slate-200 bg-white px-3 sm:gap-3 sm:px-5 lg:px-6"
+  class="flex h-[4.5rem] shrink-0 items-center justify-end gap-2 border-b border-slate-100 bg-white px-4 sm:gap-3 sm:px-6 lg:px-7"
 >
   <button
     type="button"
@@ -22,7 +22,7 @@
           ? 'Collapse navigation'
           : 'Expand navigation'
     "
-    class="mr-auto grid h-9 w-9 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+    class="mr-auto grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
   >
     <svg
       aria-hidden="true"
@@ -47,13 +47,13 @@
     <span class="sr-only">Universal lookup</span>
     <span
       aria-hidden="true"
-      class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
-      >⌕</span
+      class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+    ><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></span
     >
     <input
       type="search"
       [placeholder]="searchPlaceholder()"
-      class="h-9 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+      class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
     />
   </label>
   <button
@@ -61,7 +61,7 @@
     (click)="appearance.toggle()"
     [attr.aria-label]="appearance.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
     [title]="appearance.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
-    class="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+    class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
   >
     @if (appearance.isDark()) {
       <svg
@@ -98,7 +98,7 @@
     type="button"
     aria-label="Notifications"
     title="Notifications"
-    class="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+    class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
   >
     <svg
       aria-hidden="true"
