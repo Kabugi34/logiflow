@@ -1,6 +1,7 @@
 <header
   class="flex h-[4.5rem] shrink-0 items-center justify-end gap-2 border-b border-slate-100 bg-white px-4 sm:gap-3 sm:px-6 lg:px-7"
 >
+  @if (layout.isMobileViewport()) {
   <button
     type="button"
     (click)="layout.toggleSidebar()"
@@ -43,6 +44,7 @@
       }
     </svg>
   </button>
+  }
   <label class="relative w-full max-w-64">
     <span class="sr-only">Universal lookup</span>
     <span
