@@ -20,6 +20,25 @@ body {
 	line-height: 1.5;
 }
 
+/* Keep common content panels calm and consistent across both workspaces. */
+main :is(article, section, div).rounded-lg.border.border-slate-200.bg-white {
+	border-radius: 0.875rem;
+	box-shadow: 0 1px 2px rgb(15 23 42 / 0.045);
+}
+
+button,
+a,
+input,
+select,
+textarea {
+	-webkit-tap-highlight-color: transparent;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+	outline: 2px solid #2563eb;
+	outline-offset: 2px;
+}
+
 /* Prevent dense tables, badges, and helper copy from dropping below readable metadata size. */
 [class*="text-[9px]"] {
 	font-size: 0.75rem;

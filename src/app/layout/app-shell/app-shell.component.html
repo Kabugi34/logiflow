@@ -1,7 +1,7 @@
-<div class="flex h-dvh overflow-hidden bg-slate-50">
+<div class="flex h-dvh overflow-hidden bg-slate-100">
   <app-sidebar [workspace]="workspace" />
 
-  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+  <div class="my-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-l-0 border-slate-200 bg-white md:my-2 md:mr-2 md:rounded-2xl md:border md:shadow-sm">
     <app-topbar [searchPlaceholder]="workspace.searchPlaceholder" />
 
     @if (httpActivity.busy()) {
@@ -11,7 +11,7 @@
       </div>
     }
 
-    <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 lg:p-6">
+    <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-7">
       <router-outlet />
     </main>
   </div>
